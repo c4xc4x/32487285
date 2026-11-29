@@ -202,9 +202,9 @@ local Library do
             ["Outline"] = FromRGB(55, 55, 55),
             ["Background"] = FromRGB(15, 15, 15),
             ["Inline"] = FromRGB(21, 21, 21),
-            ["Accent"] = FromRGB(165, 165, 165),
-            ["Dark Accent"] = FromRGB(115, 115, 115),
-            ["Glow"] = FromRGB(165, 165, 165),
+            ["Accent"] = FromRGB(159, 166, 222),
+            ["Dark Accent"] = FromRGB(103, 108, 144),
+            ["Glow"] = FromRGB(159, 166, 222),
             ["Text"] = FromRGB(255, 255, 255),
             ["Inactive Text"] = FromRGB(150, 150, 150),
             ["Element"] = FromRGB(42, 42, 42),
@@ -5516,7 +5516,7 @@ local Library do
                     AnchorPoint = Vector2New(0.5, 0.5),
                     Position = UDim2New(0.5, 0, 0.5, 0),
                     BorderColor3 = FromRGB(0, 0, 0),
-                    Size = UDim2New(0, 1020, 0, 650),
+                    Size = UDim2New(0, 650, 0, 579),
                     BorderSizePixel = 0,
                     BackgroundColor3 = Library.Theme["Background"],
                     Theme = {BackgroundColor3 = "Background"}
@@ -5643,6 +5643,19 @@ local Library do
                     BorderSizePixel = 0,
                     SliceCenter = Rect.new(Vector2.new(21, 21), Vector2.new(79, 79)),
                     Theme = {ImageColor3 = "Glow"}
+                })
+
+                -- linea gris bajo la barra del titulo para separarla del contenido
+                Items["TopLine"] = Instances:Create("Frame", {
+                    Parent = Items["Top"].Instance,
+                    Name = "\0",
+                    AnchorPoint = Vector2New(0, 1),
+                    Position = UDim2New(0, 0, 1, 0),
+                    Size = UDim2New(1, 0, 0, 1),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = Library.Theme["Outline"],
+                    Theme = {BackgroundColor3 = "Outline"}
                 })
 
                 Items["SubPages"] = Instances:Create("Frame", {
@@ -8393,6 +8406,21 @@ local Library do
                         Library:ChangeTheme("Accent", Value)
                         Library:ChangeTheme("Dark Accent", Dark)
                         Library:ChangeTheme("Glow", Value)
+
+                        local SetGlow = Library.SetFlags["GlowColor"]
+                        if SetGlow then
+                            SetGlow(Value)
+                        end
+                    end
+                })
+
+                ThemingSection:Label("Glow Color"):Colorpicker({
+                    Flag = "GlowColor",
+                    Default = Library.Theme.Glow,
+                    Alpha = 0,
+                    Callback = function(Value)
+                        Library.Theme["Glow"] = Value
+                        Library:ChangeTheme("Glow", Value)
                     end
                 })
 
@@ -8434,6 +8462,11 @@ local Library do
                         local SetAccent = Library.SetFlags["AccentColor"]
                         if SetAccent then
                             SetAccent(ThemeDefaults["Accent"])
+                        end
+
+                        local SetGlow = Library.SetFlags["GlowColor"]
+                        if SetGlow then
+                            SetGlow(ThemeDefaults["Glow"])
                         end
 
                         for _, Name in {"Border", "Outline", "Background", "Inline", "Text", "Inactive Text", "Element", "Element 2", "Hovered Element"} do
