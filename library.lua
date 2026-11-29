@@ -79,7 +79,6 @@ local Library do
         Folders = {
             Directory = "Pandora",
             Configs = "Pandora/Configs",
-            Themes = "Pandora/Themes",
             Assets = "Pandora/Images",
             Fonts = "Pandora/Fonts"
         },
@@ -8249,94 +8248,40 @@ local Library do
     Library.CreateSettingsPage = function(self, Window, KeybindList, Watermark)
         local SettingsPage = Window:Page({Icon = "rbxassetid://124693018107383", NoAutoIcon = true})
 
-        local MenuSubPage = SettingsPage:SubPage({Name = "Menu", Icon = "rbxassetid://124693018107383"})
+        -- tabs de la pagina Settings (en vez de paneles flotantes)
+        -- cambia los iconos aqui si quieres otros (rbxassetid://...)
+        local TabIcons = {
+            Menu = "rbxassetid://124693018107383",
+            Theme = "rbxassetid://15571376653",
+            Configs = "rbxassetid://7992557358",
+            Lua = "rbxassetid://86962395649126"
+        }
 
-        -- floating panels (like Player List and Lua): opened with a toggle in the Menu tab
-        local MakePanel = function(Title, Width, Height, Side, Vertical)
-            local Items = Library:CreatePanel(Title, Width, UDim2New(0, 0, 0, 0), nil, nil, true) do
-                Items["Panel"].Instance.Visible = false
-                local PanelPad = Items["Content"].Instance:FindFirstChildOfClass("UIPadding")
-                if PanelPad then
-                    PanelPad.PaddingTop = UDimNew(0, 13)
-                end
-                Items["Holder"] = Instances:Create("Frame", {
-                    Parent = Items["Content"].Instance,
-                    Name = "\0",
-                    BackgroundTransparency = 1,
-                    BorderColor3 = FromRGB(0, 0, 0),
-                    Size = UDim2New(1, 0, 0, Height - 46),
-                    BorderSizePixel = 0,
-                    BackgroundColor3 = FromRGB(255, 255, 255)
-                })
-                Instances:Create("UIListLayout", {
-                    Parent = Items["Holder"].Instance,
-                    Name = "\0",
-                    Padding = UDimNew(0, 10),
-                    FillDirection = Vertical and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal,
-                    SortOrder = Enum.SortOrder.LayoutOrder
-                })
+        local MenuSubPage = SettingsPage:SubPage({Name = "Menu", Icon = TabIcons.Menu})
+        local ThemeSubPage = SettingsPage:SubPage({Name = "Theme", Icon = TabIcons.Theme})
+        local ConfigsSubPage = SettingsPage:SubPage({Name = "Configs", Icon = TabIcons.Configs})
+        local LuaSubPage = SettingsPage:SubPage({Name = "Lua", Icon = TabIcons.Lua})
+
+        -- abre la ventana y salta a una tab de Settings (lo usa el dock)
+        local OpenSettingsTab = function(Sub)
+            if not Window.IsOpen then
+                Window:SetOpen(true)
             end
-
-            local FakePage = setmetatable({
-                Window = Window,
-                Items = { PageContent = Items["Holder"] },
-                SubPages = { }
-            }, Library.Pages)
-
-            local Panel = { Items = Items, Wanted = false }
-            local Docked = false
-
-            function Panel:Section(Data, Scale, Offset, SectionHeight)
-                local Section = Library.Pages.Section(FakePage, Data)
-                Section.Items["Outline"].Instance.Size = UDim2New(Scale, Offset, 0, SectionHeight or (Height - 46))
-                return Section
+            for _, Value in Window.Pages do
+                Value:Turn(Value == SettingsPage)
             end
-
-            function Panel:Apply()
-                local Show = Panel.Wanted and Library.MenuOpen ~= false
-                if Show and not Docked then
-                    local MainFrame = Library.MainFrame and Library.MainFrame.Instance
-                    if MainFrame then
-                        Docked = true
-                        local Pos, Size = MainFrame.AbsolutePosition, MainFrame.AbsoluteSize
-                        local Screen = Library.Holder.Instance.AbsoluteSize
-                        local X = Pos.X + Size.X + 10
-                        if Side == "left" then
-                            X = Pos.X - Width - 10
-                        end
-                        X = math.clamp(X, 0, math.max(0, Screen.X - Width))
-                        Items["Panel"].Instance.Position = UDim2New(0, X, 0, Pos.Y)
-                    end
-                end
-                Items["Panel"].Instance.Visible = Show
+            for _, Value in SettingsPage.SubPages do
+                Value:Turn(Value == Sub)
             end
-
-            function Panel:SetVisibility(Bool)
-                Panel.Wanted = Bool
-                Panel:Apply()
-            end
-
-            return Panel
         end
 
-        local ThemePanel = MakePanel("Theme", 300, 700, "right", true)
-        local SettingsPanel = MakePanel("Settings", 300, 670, "left", true)
-        Library.ThemeObj = ThemePanel
-        Library.SettingsObj = SettingsPanel
         local DockRoot = nil
 
         do
             local PanelsSection = MenuSubPage:Section({Name = "Panels"}) do
-                PanelsSection:Toggle({Name = "Theme", Flag = "Theme Panel", Default = false, Callback = function(Value)
-                    ThemePanel:SetVisibility(Value)
-                end})
-
-                PanelsSection:Toggle({Name = "Settings", Flag = "Settings Panel", Default = false, Callback = function(Value)
-                    SettingsPanel:SetVisibility(Value)
-                end})
             end
 
-            local MenuSection = SettingsPanel:Section({Name = "Menu"}, 1, 0, 320) do
+            local MenuSection = MenuSubPage:Section({Name = "Settings"}) do
                 MenuSection:Toggle({Name = "Keybind List", Flag = "Keybind List", Default = true, Callback = function(Value)
                     KeybindList:SetVisibility(Value)
                 end})
@@ -8364,12 +8309,6 @@ local Library do
                         Library.PlayerListObj:SetVisibility(Value)
                     end})
                 end
-
-                PanelsSection:Toggle({Name = "Lua", Flag = "Lua Panel", Default = false, Callback = function(Value)
-                    if Library.LuaObj then
-                        Library.LuaObj:SetVisibility(Value)
-                    end
-                end})
 
                 if Library.PreviewObj then
                     PanelsSection:Toggle({Name = "ESP Preview", Flag = "ESP Preview", Default = false, Callback = function(Value)
@@ -8437,108 +8376,25 @@ local Library do
         end
 
         do
-            local ThemingSection = ThemePanel:Section({Name = "Colors"}, 1, 0, 350) do
-                local Black, White = Color3.new(0, 0, 0), Color3.new(1, 1, 1)
-
-                local Presets = {
-                    ["Default"] = {Accent = FromRGB(165, 165, 165), Background = FromRGB(15, 15, 15), Text = FromRGB(255, 255, 255)},
-                    ["Midnight"] = {Accent = FromRGB(110, 140, 255), Background = FromRGB(12, 14, 24), Text = FromRGB(240, 242, 255)},
-                    ["Ocean"] = {Accent = FromRGB(60, 190, 210), Background = FromRGB(10, 20, 24), Text = FromRGB(235, 250, 252)},
-                    ["Rose"] = {Accent = FromRGB(235, 90, 140), Background = FromRGB(22, 12, 16), Text = FromRGB(255, 240, 245)},
-                    ["Emerald"] = {Accent = FromRGB(70, 200, 120), Background = FromRGB(10, 20, 14), Text = FromRGB(236, 252, 241)},
-                    ["Light"] = {Accent = FromRGB(60, 110, 230), Background = FromRGB(235, 235, 240), Text = FromRGB(20, 20, 25)}
-                }
-                local PresetNames = {"Default", "Midnight", "Ocean", "Rose", "Emerald", "Light"}
-
-                local Apply = function(Name, Value)
-                    Library.Theme[Name] = Value
-                    Library:ChangeTheme(Name, Value)
+            local ThemingSection = ThemeSubPage:Section({Name = "Theming"}) do
+                local ColorsSection = ThemeSubPage:Section({Name = "Colors"})
+                local ThemeDefaults = { }
+                for Name, Value in Library.Theme do
+                    ThemeDefaults[Name] = Value
                 end
 
-                local SetFlag = function(Flag, Value)
-                    local Set = Library.SetFlags[Flag]
-                    if Set then
-                        Set(Value)
-                    end
-                end
-
-                -- every color that has its own picker: {label, flag, theme key}
-                local Pickers = {
-                    {"Accent Color", "AccentColor", "Accent"},
-                    {"Glow Color", "GlowColor", "Glow"},
-                    {"Background", "BackgroundColor", "Background"},
-                    {"Inline", "InlineColor", "Inline"},
-                    {"Outline", "OutlineColor", "Outline"},
-                    {"Element", "ElementColor", "Element"},
-                    {"Text", "TextColor", "Text"},
-                    {"Inactive Text", "InactiveTextColor", "Inactive Text"}
-                }
-
-                local Callbacks = {
-                    ["Accent"] = function(Value)
-                        local Old = Library.Theme["Accent"]
-                        local GlowLinked = Library.Theme["Glow"] == Old
-                        Apply("Accent", Value)
-                        Apply("Dark Accent", Value:Lerp(Black, 0.35))
-                        if GlowLinked then
-                            SetFlag("GlowColor", Value)
-                        end
-                    end,
-                    ["Background"] = function(Value)
-                        Apply("Background", Value)
-                        Apply("Border", Value:Lerp(Black, 0.4))
-                        Apply("Element 2", Value:Lerp(White, 0.18))
-                        Apply("Hovered Element", Value:Lerp(White, 0.21))
-                        SetFlag("InlineColor", Value:Lerp(White, 0.025))
-                        SetFlag("OutlineColor", Value:Lerp(White, 0.17))
-                        SetFlag("ElementColor", Value:Lerp(White, 0.11))
-                        SetFlag("InactiveTextColor", Library.Theme["Text"]:Lerp(Value, 0.42))
-                    end,
-                    ["Text"] = function(Value)
-                        Apply("Text", Value)
-                        SetFlag("InactiveTextColor", Value:Lerp(Library.Theme["Background"], 0.42))
-                    end
-                }
-
-                for _, Data in Pickers do
-                    local Key = Data[3]
-                    ThemingSection:Label(Data[1]):Colorpicker({
-                        Flag = Data[2],
-                        Default = Library.Theme[Key],
-                        Alpha = 0,
-                        Callback = function(Value)
-                            local Custom = Callbacks[Key]
-                            if Custom then
-                                Custom(Value)
-                            else
-                                Apply(Key, Value)
-                            end
-                        end
-                    })
-                end
-
-                local SetPreset = function(Name)
-                    local Preset = Presets[Name]
-                    if not Preset then
-                        return
-                    end
-                    SetFlag("AccentColor", Preset.Accent)
-                    SetFlag("GlowColor", Preset.Accent)
-                    SetFlag("BackgroundColor", Preset.Background)
-                    SetFlag("TextColor", Preset.Text)
-                end
-
-                ThemingSection:Dropdown({
-                    Name = "Preset",
-                    Flag = "ThemePreset",
-                    Items = PresetNames,
-                    Default = "Default",
-                    Multi = false,
+                ThemingSection:Label("Accent Color"):Colorpicker({
+                    Flag = "AccentColor",
+                    Default = Library.Theme.Accent,
+                    Alpha = 0,
                     Callback = function(Value)
-                        if type(Value) == "table" then
-                            Value = Value[1]
-                        end
-                        SetPreset(Value)
+                        local Dark = Value:Lerp(Color3.new(0, 0, 0), 0.35)
+                        Library.Theme.Accent = Value
+                        Library.Theme["Dark Accent"] = Dark
+                        Library.Theme["Glow"] = Value
+                        Library:ChangeTheme("Accent", Value)
+                        Library:ChangeTheme("Dark Accent", Dark)
+                        Library:ChangeTheme("Glow", Value)
                     end
                 })
 
@@ -8562,125 +8418,39 @@ local Library do
                     end
                 })
 
+                for Index, Name in {"Border", "Outline", "Background", "Inline", "Text", "Inactive Text", "Element", "Element 2", "Hovered Element"} do
+                    ColorsSection:Label(Name):Colorpicker({
+                        Flag = Name .. "Theming",
+                        Default = Library.Theme[Name],
+                        Alpha = 0,
+                        Callback = function(Value)
+                            Library.Theme[Name] = Value
+                            Library:ChangeTheme(Name, Value)
+                        end
+                    })
+                end
+
                 ThemingSection:Button({
                     Name = "Reset colors",
                     Callback = function()
-                        SetPreset("Default")
+                        local SetAccent = Library.SetFlags["AccentColor"]
+                        if SetAccent then
+                            SetAccent(ThemeDefaults["Accent"])
+                        end
+
+                        for _, Name in {"Border", "Outline", "Background", "Inline", "Text", "Inactive Text", "Element", "Element 2", "Hovered Element"} do
+                            local SetColor = Library.SetFlags[Name .. "Theming"]
+                            if SetColor then
+                                SetColor(ThemeDefaults[Name])
+                            end
+                        end
                     end
                 })
-
-                -- saved themes
-                local SavesSection = ThemePanel:Section({Name = "Saved themes"}, 1, 0, 290) do
-                    local ThemeName, ThemeSelected = "", nil
-                    local Folder = Library.Folders.Themes
-
-                    local Notify = function(Text)
-                        task.spawn(function()
-                            Library:Notification(Text, 2, Library.Theme.Accent)
-                        end)
-                    end
-
-                    local ThemesSearchbox = SavesSection:Searchbox({
-                        Name = "Themes list",
-                        Flag = "Themes list",
-                        Multi = false,
-                        Items = { },
-                        Callback = function(Value)
-                            ThemeSelected = Value
-                        end
-                    })
-
-                    local RefreshList = function()
-                        local Names = { }
-                        for _, File in listfiles(Folder) do
-                            local Name = File:match("([^/\\]+)%.json$")
-                            if Name then
-                                TableInsert(Names, Name)
-                            end
-                        end
-                        ThemesSearchbox:Refresh(Names)
-                    end
-
-                    SavesSection:Textbox({
-                        Name = "Theme name",
-                        Default = "",
-                        Flag = "ThemeName",
-                        Placeholder = "...",
-                        Callback = function(Value)
-                            ThemeName = Value
-                        end
-                    })
-
-                    SavesSection:Button({
-                        Name = "Save",
-                        Callback = function()
-                            local Name = (ThemeName ~= "" and ThemeName) or ThemeSelected
-                            if not Name or Name == "" then
-                                return
-                            end
-                            local Data = {GlowTransparency = Library.GlowTransparency}
-                            for _, Info in Pickers do
-                                Data[Info[3]] = Library.Theme[Info[3]]:ToHex()
-                            end
-                            writefile(Folder .. "/" .. Name .. ".json", HttpService:JSONEncode(Data))
-                            RefreshList()
-                            Notify("theme saved: " .. Name)
-                        end
-                    })
-
-                    SavesSection:Button({
-                        Name = "Load",
-                        Callback = function()
-                            if not ThemeSelected or not isfile(Folder .. "/" .. ThemeSelected .. ".json") then
-                                return
-                            end
-                            local Ok, Data = pcall(function()
-                                return HttpService:JSONDecode(readfile(Folder .. "/" .. ThemeSelected .. ".json"))
-                            end)
-                            if not Ok or type(Data) ~= "table" then
-                                Notify("failed to load " .. ThemeSelected)
-                                return
-                            end
-                            -- background first (it derives the rest), then the exact saved values
-                            local Order = {"Accent", "Glow", "Background", "Inline", "Outline", "Element", "Text", "Inactive Text"}
-                            for _, Key in Order do
-                                if type(Data[Key]) == "string" then
-                                    for _, Info in Pickers do
-                                        if Info[3] == Key then
-                                            SetFlag(Info[2], Color3.fromHex(Data[Key]))
-                                        end
-                                    end
-                                end
-                            end
-                            if type(Data.GlowTransparency) == "number" then
-                                SetFlag("GlowTransparency", Data.GlowTransparency)
-                            end
-                            Notify("theme loaded: " .. ThemeSelected)
-                        end
-                    })
-
-                    SavesSection:Button({
-                        Name = "Delete",
-                        Callback = function()
-                            if ThemeSelected and isfile(Folder .. "/" .. ThemeSelected .. ".json") then
-                                delfile(Folder .. "/" .. ThemeSelected .. ".json")
-                                RefreshList()
-                            end
-                        end
-                    })
-
-                    SavesSection:Button({
-                        Name = "Refresh",
-                        Callback = RefreshList
-                    })
-
-                    RefreshList()
-                end
             end
         end
 
         do
-            local ConfigsSection = SettingsPanel:Section({Name = "Configs"}, 1, 0, 290) do
+            local ConfigsSection = ConfigsSubPage:Section({Name = "Configs"}) do
                 local ConfigName
                 local ConfigSelected
 
@@ -9013,37 +8783,10 @@ local Library do
             end
             Library.ClearLua = ClearAll
 
-            local PanelW, PanelH = 540, 400
             local Loaded = false
             local Current = nil
 
-            local PanelItems = Library:CreatePanel("Lua", PanelW, UDim2New(0.1, 0, 0.12, 0), nil, nil, true) do
-                PanelItems["Panel"].Instance.Visible = false
-
-                local PanelPad = PanelItems["Content"].Instance:FindFirstChildOfClass("UIPadding")
-                if PanelPad then
-                    PanelPad.PaddingTop = UDimNew(0, 13)
-                end
-
-                PanelItems["Holder"] = Instances:Create("Frame", {
-                    Parent = PanelItems["Content"].Instance,
-                    Name = "\0",
-                    BackgroundTransparency = 1,
-                    BorderColor3 = FromRGB(0, 0, 0),
-                    Size = UDim2New(1, 0, 0, PanelH - 46),
-                    BorderSizePixel = 0,
-                    BackgroundColor3 = FromRGB(255, 255, 255)
-                })
-            end
-
-            local FakePage = setmetatable({
-                Window = nil,
-                Items = { PageContent = PanelItems["Holder"] },
-                SubPages = { }
-            }, Library.Pages)
-
-            local EditorSection = Library.Pages.Section(FakePage, {Name = "Editor"})
-            EditorSection.Items["Outline"].Instance.Size = UDim2New(1, 0, 0, PanelH - 46)
+            local EditorSection = LuaSubPage:Section({Name = "Editor"})
 
             do
                 local Title = EditorSection.Items["Text"].Instance
@@ -9474,13 +9217,10 @@ local Library do
             end
 
             local FitSection = function()
-                local Panel = PanelItems["Panel"].Instance
-                local ContentH = PanelH - 46
-
-                Panel.AutomaticSize = Enum.AutomaticSize.None
-                Panel.Size = UDim2New(0, PanelW, 0, PanelH)
-                EditorSection.Items["Outline"].Instance.Size = UDim2New(1, 0, 0, ContentH)
-                PanelItems["Holder"].Instance.Size = UDim2New(1, 0, 0, ContentH)
+                local ContentH = EditorSection.Items["Outline"].Instance.AbsoluteSize.Y
+                if ContentH <= 0 then
+                    return
+                end
 
                 local Wrap = EditorWrap.Instance
                 local Other = ElementsHolder.AbsoluteSize.Y - Wrap.AbsoluteSize.Y
@@ -9495,69 +9235,37 @@ local Library do
 
             Library:Connect(ElementsHolder:GetPropertyChangedSignal("AbsoluteSize"), FitSection)
             Library:Connect(Scroll.Instance:GetPropertyChangedSignal("AbsoluteSize"), FitSection)
+            Library:Connect(EditorSection.Items["Outline"].Instance:GetPropertyChangedSignal("AbsoluteSize"), FitSection)
 
-            local Lua = { Wanted = false }
-            local Docked = false
-
-            local Dock = function()
-                Docked = true
-
-                local MainFrame = Library.MainFrame and Library.MainFrame.Instance
-                if not MainFrame then
-                    return
-                end
-
-                local Pos, Size = MainFrame.AbsolutePosition, MainFrame.AbsoluteSize
-                local Screen = Library.Holder.Instance.AbsoluteSize
-                local X = Pos.X - PanelW - 10
-
-                if X < 0 then
-                    X = Pos.X + Size.X + 10
-                    if X + PanelW > Screen.X then
-                        X = math.max(0, Screen.X - PanelW)
-                    end
-                end
-
-                local Panel = PanelItems["Panel"].Instance
-                Panel.AnchorPoint = Vector2New(0, 0)
-                Panel.Position = UDim2New(0, X, 0, Pos.Y)
-            end
+            -- compat: Library.LuaObj sigue existiendo, ahora solo abre la tab Lua
+            local Lua = { }
 
             function Lua:Apply()
-                local Show = Lua.Wanted and Library.MenuOpen ~= false
-                if Show and not Docked then
-                    Dock()
-                end
-
-                PanelItems["Panel"].Instance.Visible = Show
-                if Show then
-                    FitSection()
-                    task.delay(0.05, FitSection)
-                end
+                FitSection()
             end
 
             function Lua:SetVisibility(Bool)
-                Lua.Wanted = Bool
-                Lua:Apply()
+                if Bool then
+                    OpenSettingsTab(LuaSubPage)
+                end
             end
 
-            Library:OutlineTexts(PanelItems["Holder"].Instance)
+            Library:OutlineTexts(LuaSubPage.Items["PageContent"].Instance)
             EditorSection.Items["Text"].Instance.TextStrokeTransparency = 1
 
             Library.LuaObj = Lua
             RefreshFiles()
             SetStatus(false)
-            FitSection()
+            task.defer(FitSection)
         end
 
-        -- top dock: name + shortcuts to the window and panels
+        -- dock superior: nombre + accesos directos a la ventana y los paneles
         do
             local Entries = {
                 {Text = "Main", Active = function() return Window.IsOpen end, Click = function() Window:SetOpen(not Window.IsOpen) end},
-                {Text = "Menu", Flag = "Settings Panel"},
                 {Text = "Players", Flag = "Player List"},
-                {Text = "Theme", Flag = "Theme Panel"},
-                {Text = "Lua", Flag = "Lua Panel"},
+                {Text = "Theme", Active = function() return Window.IsOpen and SettingsPage.Active and ThemeSubPage.Active end, Click = function() OpenSettingsTab(ThemeSubPage) end},
+                {Text = "Lua", Active = function() return Window.IsOpen and SettingsPage.Active and LuaSubPage.Active end, Click = function() OpenSettingsTab(LuaSubPage) end},
                 {Text = "Keybinds", Flag = "Keybind List"},
                 {Text = "Watermark", Flag = "Watermark"}
             }
@@ -9744,7 +9452,7 @@ local Library do
             Refresh()
         end
 
-        -- on load, default-visible elements are grouped in a column on the left, below the dock
+        -- al cargar, los elementos que salen por defecto quedan juntos en una columna a la izquierda, debajo del dock
         task.spawn(function()
             task.wait(0.4)
 
