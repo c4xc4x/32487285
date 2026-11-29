@@ -3481,6 +3481,7 @@ local Library do
 
             KeybindList:UpdateSize()
 
+            KeybindList.Items = Items
             return KeybindList
         end
 
@@ -3717,6 +3718,8 @@ local Library do
                 end)
             end
 
+            Library.Panels = Library.Panels or { }
+            Library.Panels[Title] = Items
             return Items
         end
 
@@ -5220,7 +5223,7 @@ local Library do
                     Name = "\0",
                     BorderColor3 = FromRGB(0, 0, 0),
                     AnchorPoint = Vector2New(1, 0),
-                    Position = UDim2New(1, -10, 0, 10),
+                    Position = UDim2New(1, -10, 0, 34),
                     Size = UDim2New(0, 0, 0, 53),
                     BorderSizePixel = 0,
                     AutomaticSize = Enum.AutomaticSize.X,
@@ -9388,10 +9391,8 @@ local Library do
                 Theme = {BackgroundColor3 = "Background"},
                 Parent = Library.Holder.Instance,
                 Name = "\0",
-                AnchorPoint = Vector2New(0.5, 0),
-                Position = UDim2New(0.5, 0, 0, 10),
-                Size = UDim2New(0, 0, 0, 24),
-                AutomaticSize = Enum.AutomaticSize.X,
+                Position = UDim2New(0, 0, 0, 0),
+                Size = UDim2New(1, 0, 0, 24),
                 BorderColor3 = FromRGB(0, 0, 0),
                 BorderSizePixel = 0,
                 BackgroundColor3 = Library.Theme["Background"]
@@ -9422,7 +9423,7 @@ local Library do
                 Name = "\0",
                 FillDirection = Enum.FillDirection.Horizontal,
                 VerticalAlignment = Enum.VerticalAlignment.Center,
-                Padding = UDimNew(0, 2),
+                Padding = UDimNew(0, 6),
                 SortOrder = Enum.SortOrder.LayoutOrder
             })
 
@@ -9468,22 +9469,52 @@ local Library do
                     else
                         Active = Library.Flags[Entry.Flag] and true or false
                     end
-                    Data.Underline.Instance.Visible = Active
-                    Data.Underline.Instance.BackgroundColor3 = Library.Theme["Accent"]
-                    Data.Button.Instance.TextColor3 = (Active or Data.Hover) and Library.Theme["Text"] or Library.Theme["Inactive Text"]
+                    Data.Label.Instance.TextColor3 = (Active or Data.Hover) and Library.Theme["Text"] or Library.Theme["Inactive Text"]
                 end
             end
 
             for Index, Entry in Entries do
                 local Button = Instances:Create("TextButton", {
+                    Theme = {BackgroundColor3 = "Element"},
                     Parent = DockRoot.Instance,
                     Name = "\0",
                     LayoutOrder = Index + 2,
+                    Text = "",
+                    AutoButtonColor = false,
+                    BackgroundColor3 = Library.Theme["Element"],
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    BorderSizePixel = 0,
+                    Size = UDim2New(0, 0, 1, -6),
+                    AutomaticSize = Enum.AutomaticSize.X
+                })
+                Instances:Create("UIGradient", {
+                    Parent = Button.Instance,
+                    Name = "\0",
+                    Rotation = 90,
+                    Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(163, 163, 163))}
+                })
+                Instances:Create("UIStroke", {
+                    Theme = {Color = "Outline"},
+                    Parent = Button.Instance,
+                    Name = "\0",
+                    Color = Library.Theme["Outline"],
+                    ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+                })
+                Instances:Create("UIStroke", {
+                    Theme = {Color = "Border"},
+                    Parent = Button.Instance,
+                    Name = "\0",
+                    Color = Library.Theme["Border"],
+                    ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+                    BorderOffset = UDimNew(0, 1)
+                })
+                local Label = Instances:Create("TextLabel", {
+                    Parent = Button.Instance,
+                    Name = "\0",
                     FontFace = Library.MenuFont,
                     Text = Entry.Text,
                     TextSize = 12,
                     TextColor3 = Library.Theme["Inactive Text"],
-                    AutoButtonColor = false,
                     BorderColor3 = FromRGB(0, 0, 0),
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
@@ -9492,32 +9523,22 @@ local Library do
                     BackgroundColor3 = FromRGB(255, 255, 255)
                 })
                 Instances:Create("UIPadding", {
-                    Parent = Button.Instance,
+                    Parent = Label.Instance,
                     Name = "\0",
-                    PaddingLeft = UDimNew(0, 8),
-                    PaddingRight = UDimNew(0, 8)
+                    PaddingLeft = UDimNew(0, 10),
+                    PaddingRight = UDimNew(0, 10)
                 })
-                local Underline = Instances:Create("Frame", {
-                    Parent = Button.Instance,
-                    Name = "\0",
-                    AnchorPoint = Vector2New(0, 1),
-                    Position = UDim2New(0, 0, 1, -2),
-                    Size = UDim2New(1, 0, 0, 1),
-                    BorderColor3 = FromRGB(0, 0, 0),
-                    BorderSizePixel = 0,
-                    Visible = false,
-                    BackgroundColor3 = Library.Theme["Accent"]
-                })
-
-                local Data = {Entry = Entry, Button = Button, Underline = Underline, Hover = false}
+                local Data = {Entry = Entry, Button = Button, Label = Label, Hover = false}
                 Buttons[Index] = Data
 
                 Button:Connect("MouseEnter", function()
                     Data.Hover = true
+                    Button:Tween(nil, {BackgroundColor3 = Library.Theme["Hovered Element"]})
                     Refresh()
                 end)
                 Button:Connect("MouseLeave", function()
                     Data.Hover = false
+                    Button:Tween(nil, {BackgroundColor3 = Library.Theme["Element"]})
                     Refresh()
                 end)
                 Button:Connect("MouseButton1Click", function()
@@ -9547,6 +9568,33 @@ local Library do
             DockRoot.Instance.Visible = Library.Flags["Dock"] ~= false
             Refresh()
         end
+
+        -- al cargar, los elementos que salen por defecto quedan juntos en una columna a la izquierda, debajo del dock
+        task.spawn(function()
+            task.wait(0.4)
+
+            local Order = { }
+            local Panels = Library.Panels or { }
+            if Panels["Inventory Viewer"] then
+                table.insert(Order, Panels["Inventory Viewer"]["Panel"])
+            end
+            if Panels["Indicator"] then
+                table.insert(Order, Panels["Indicator"]["Panel"])
+            end
+            if KeybindList and KeybindList.Items and KeybindList.Items["KeybindsList"] then
+                table.insert(Order, KeybindList.Items["KeybindsList"])
+            end
+
+            local Y = 34
+            for _, Item in Order do
+                local Inst = Item.Instance
+                if Inst and Inst.Visible then
+                    Inst.AnchorPoint = Vector2New(0, 0)
+                    Inst.Position = UDim2New(0, 10, 0, Y)
+                    Y = Y + Inst.AbsoluteSize.Y + 10
+                end
+            end
+        end)
     end
 end
 
