@@ -5777,6 +5777,8 @@ local Library do
                 if Library.PlayerListObj then Library.PlayerListObj:Apply() end
                 if Library.LuaObj then Library.LuaObj:Apply() end
                 if Library.PreviewObj then Library.PreviewObj:Apply() end
+                if Library.ThemeObj then Library.ThemeObj:Apply() end
+                if Library.SettingsObj then Library.SettingsObj:Apply() end
 
                 Debounce = true
 
@@ -8244,11 +8246,92 @@ local Library do
         local SettingsPage = Window:Page({Icon = "rbxassetid://124693018107383", NoAutoIcon = true})
 
         local MenuSubPage = SettingsPage:SubPage({Name = "Menu", Icon = "rbxassetid://124693018107383"})
-        local ThemeSubPage = SettingsPage:SubPage({Name = "Theme", Icon = "rbxassetid://124693018107383"})
-        local ConfigsSubPage = SettingsPage:SubPage({Name = "Configs", Icon = "rbxassetid://86962395649126"})
+
+        -- paneles flotantes (como Player List y Lua): se abren con un toggle de la pestaña Menu
+        local MakePanel = function(Title, Width, Height, Side)
+            local Items = Library:CreatePanel(Title, Width, UDim2New(0, 0, 0, 0), nil, nil, true) do
+                Items["Panel"].Instance.Visible = false
+                local PanelPad = Items["Content"].Instance:FindFirstChildOfClass("UIPadding")
+                if PanelPad then
+                    PanelPad.PaddingTop = UDimNew(0, 13)
+                end
+                Items["Holder"] = Instances:Create("Frame", {
+                    Parent = Items["Content"].Instance,
+                    Name = "\0",
+                    BackgroundTransparency = 1,
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(1, 0, 0, Height - 46),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                Instances:Create("UIListLayout", {
+                    Parent = Items["Holder"].Instance,
+                    Name = "\0",
+                    Padding = UDimNew(0, 10),
+                    FillDirection = Enum.FillDirection.Horizontal,
+                    SortOrder = Enum.SortOrder.LayoutOrder
+                })
+            end
+
+            local FakePage = setmetatable({
+                Window = Window,
+                Items = { PageContent = Items["Holder"] },
+                SubPages = { }
+            }, Library.Pages)
+
+            local Panel = { Items = Items, Wanted = false }
+            local Docked = false
+
+            function Panel:Section(Data, Scale, Offset)
+                local Section = Library.Pages.Section(FakePage, Data)
+                Section.Items["Outline"].Instance.Size = UDim2New(Scale, Offset, 0, Height - 46)
+                return Section
+            end
+
+            function Panel:Apply()
+                local Show = Panel.Wanted and Library.MenuOpen ~= false
+                if Show and not Docked then
+                    local MainFrame = Library.MainFrame and Library.MainFrame.Instance
+                    if MainFrame then
+                        Docked = true
+                        local Pos, Size = MainFrame.AbsolutePosition, MainFrame.AbsoluteSize
+                        local Screen = Library.Holder.Instance.AbsoluteSize
+                        local X = Pos.X + Size.X + 10
+                        if Side == "left" then
+                            X = Pos.X - Width - 10
+                        end
+                        X = math.clamp(X, 0, math.max(0, Screen.X - Width))
+                        Items["Panel"].Instance.Position = UDim2New(0, X, 0, Pos.Y)
+                    end
+                end
+                Items["Panel"].Instance.Visible = Show
+            end
+
+            function Panel:SetVisibility(Bool)
+                Panel.Wanted = Bool
+                Panel:Apply()
+            end
+
+            return Panel
+        end
+
+        local ThemePanel = MakePanel("Theme", 300, 440, "right")
+        local SettingsPanel = MakePanel("Settings", 560, 420, "left")
+        Library.ThemeObj = ThemePanel
+        Library.SettingsObj = SettingsPanel
 
         do
-            local MenuSection = MenuSubPage:Section({Name = "Menu"}) do
+            local PanelsSection = MenuSubPage:Section({Name = "Panels"}) do
+                PanelsSection:Toggle({Name = "Theme", Flag = "Theme Panel", Default = false, Callback = function(Value)
+                    ThemePanel:SetVisibility(Value)
+                end})
+
+                PanelsSection:Toggle({Name = "Settings", Flag = "Settings Panel", Default = false, Callback = function(Value)
+                    SettingsPanel:SetVisibility(Value)
+                end})
+            end
+
+            local MenuSection = SettingsPanel:Section({Name = "Menu"}, 0.5, -5) do
                 MenuSection:Toggle({Name = "Keybind List", Flag = "Keybind List", Default = true, Callback = function(Value)
                     KeybindList:SetVisibility(Value)
                 end})
@@ -8258,7 +8341,7 @@ local Library do
                 end})
 
                 if Library.IndicatorObj then
-                    MenuSection:Toggle({Name = "Player Indicator", Flag = "Player Indicator", Default = true, Callback = function(Value)
+                    PanelsSection:Toggle({Name = "Player Indicator", Flag = "Player Indicator", Default = true, Callback = function(Value)
                         Library.IndicatorObj:SetVisibility(Value)
                     end})
                     MenuSection:Toggle({Name = "Indicator follow", Flag = "Indicator Follow", Default = false, Callback = function(Value)
@@ -8267,7 +8350,7 @@ local Library do
                 end
 
                 if Library.InventoryObj then
-                    MenuSection:Toggle({Name = "Inventory Viewer", Flag = "Inventory Viewer", Default = true, Callback = function(Value)
+                    PanelsSection:Toggle({Name = "Inventory Viewer", Flag = "Inventory Viewer", Default = true, Callback = function(Value)
                         Library.InventoryObj:SetVisibility(Value)
                     end})
 
@@ -8275,19 +8358,19 @@ local Library do
                 end
 
                 if Library.PlayerListObj then
-                    MenuSection:Toggle({Name = "Player List", Flag = "Player List", Default = false, Callback = function(Value)
+                    PanelsSection:Toggle({Name = "Player List", Flag = "Player List", Default = false, Callback = function(Value)
                         Library.PlayerListObj:SetVisibility(Value)
                     end})
                 end
 
-                MenuSection:Toggle({Name = "Lua", Flag = "Lua Panel", Default = false, Callback = function(Value)
+                PanelsSection:Toggle({Name = "Lua", Flag = "Lua Panel", Default = false, Callback = function(Value)
                     if Library.LuaObj then
                         Library.LuaObj:SetVisibility(Value)
                     end
                 end})
 
                 if Library.PreviewObj then
-                    MenuSection:Toggle({Name = "ESP Preview", Flag = "ESP Preview", Default = false, Callback = function(Value)
+                    PanelsSection:Toggle({Name = "ESP Preview", Flag = "ESP Preview", Default = false, Callback = function(Value)
                         Library.PreviewObj:SetVisibility(Value)
                     end})
                 end
@@ -8346,7 +8429,7 @@ local Library do
         end
 
         do
-            local ThemingSection = ThemeSubPage:Section({Name = "Theming"}) do
+            local ThemingSection = ThemePanel:Section({Name = "Theming"}, 1, 0) do
                 local AccentLabel = ThemingSection:Label("Accent Color")
                 AccentLabel:Colorpicker({
                     Flag = "AccentColor",
@@ -8413,7 +8496,7 @@ local Library do
         end
 
         do
-            local ConfigsSection = ConfigsSubPage:Section({Name = "Profiles"}) do
+            local ConfigsSection = SettingsPanel:Section({Name = "Profiles"}, 0.5, -5) do
                 local ConfigName
                 local ConfigSelected
 
