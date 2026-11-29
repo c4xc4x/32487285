@@ -3835,24 +3835,17 @@ local Library do
                 return Priority[Plr.UserId] or "Neutral"
             end
 
-            local Items = Library:CreatePanel("Playerlist", 500, UDim2New(0.3, 0, 0.12, 0), nil, nil, true) do
-                Items["Panel"].Instance.Visible = false
-
-                local PanelPad = Items["Content"].Instance:FindFirstChildOfClass("UIPadding")
-                if PanelPad then
-                    PanelPad.PaddingTop = UDimNew(0, 13)
-                end
-
-                Items["Holder"] = Instances:Create("Frame", {
-                    Parent = Items["Content"].Instance,
-                    Name = "\0",
-                    BackgroundTransparency = 1,
-                    BorderColor3 = FromRGB(0, 0, 0),
-                    Size = UDim2New(1, 0, 0, 440),
-                    BorderSizePixel = 0,
-                    BackgroundColor3 = FromRGB(255, 255, 255)
-                })
-            end
+            -- la lista vive como una seccion dentro de la tab "Misc" (ver Attach / AutoAttach)
+            local Items = { }
+            Items["Holder"] = Instances:Create("Frame", {
+                Parent = Library.UnusedHolder.Instance,
+                Name = "\0",
+                BackgroundTransparency = 1,
+                BorderColor3 = FromRGB(0, 0, 0),
+                Size = UDim2New(1, 0, 1, 0),
+                BorderSizePixel = 0,
+                BackgroundColor3 = FromRGB(255, 255, 255)
+            })
 
             local FakePage = setmetatable({
                 Window = nil,
@@ -3860,8 +3853,7 @@ local Library do
                 SubPages = { }
             }, Library.Pages)
 
-            local Section = Library.Pages.Section(FakePage, {Name = "Info"})
-            Section.Items["Outline"].Instance.Size = UDim2New(1, 0, 0, 400)
+            local Section = Library.Pages.Section(FakePage, {Name = "Players"})
 
             do
                 local Title = Section.Items["Text"].Instance
@@ -3940,18 +3932,11 @@ local Library do
                 })
             end
 
-            local PANEL_W = 500
-            local PANEL_H = 400
             local FitSection = function()
-                local Panel = Items["Panel"].Instance
-                local Height = PANEL_H
-
-                local ContentH = Height - 46
-
-                Panel.AutomaticSize = Enum.AutomaticSize.None
-                Panel.Size = UDim2New(0, PANEL_W, 0, Height)
-                Section.Items["Outline"].Instance.Size = UDim2New(1, 0, 0, ContentH)
-                Items["Holder"].Instance.Size = UDim2New(1, 0, 0, ContentH)
+                local ContentH = Section.Items["Outline"].Instance.AbsoluteSize.Y
+                if ContentH <= 0 then
+                    return
+                end
 
                 local List = ListItems["List"].Instance
                 local Other = ElementsHolder.AbsoluteSize.Y - List.AbsoluteSize.Y
@@ -3962,9 +3947,7 @@ local Library do
                 end
             end
             Library:Connect(ElementsHolder:GetPropertyChangedSignal("AbsoluteSize"), FitSection)
-            if Library.MainFrame then
-                Library:Connect(Library.MainFrame.Instance:GetPropertyChangedSignal("AbsoluteSize"), FitSection)
-            end
+            Library:Connect(Section.Items["Outline"].Instance:GetPropertyChangedSignal("AbsoluteSize"), FitSection)
 
             local Search = Section:Textbox({
                 Placeholder = "Type here...",
@@ -4200,46 +4183,78 @@ local Library do
                 return PrioOf(Plr)
             end
 
-            PlayerList.Wanted = false
-
-            local Docked = false
-            local Dock = function()
-                Docked = true
-
-                local MainFrame = Library.MainFrame and Library.MainFrame.Instance
-                if not MainFrame then
-                    return
+            -- engancha la seccion en una pagina/subpagina (tab)
+            function PlayerList:Attach(Target)
+                local Content = Target and Target.Items and Target.Items["PageContent"]
+                if not Content then
+                    return false
                 end
 
-                local Pos, Size = MainFrame.AbsolutePosition, MainFrame.AbsoluteSize
-                local Screen = Library.Holder.Instance.AbsoluteSize
-                local X = Pos.X + Size.X + 10
-                if X + PANEL_W > Screen.X then
-                    X = math.max(0, Pos.X - PANEL_W - 10)
+                Section.Items["Outline"].Instance.Parent = Content.Instance
+                PlayerList.Page = Target
+
+                task.defer(function()
+                    PlayerList:Refresh()
+                    FitSection()
+                end)
+                return true
+            end
+
+            -- busca la tab "Misc" de la ventana; si no existe la crea en la primera pagina
+            function PlayerList:AutoAttach(Window, SkipPage)
+                if PlayerList.Page then
+                    return true
                 end
 
-                local Panel = Items["Panel"].Instance
-                Panel.AnchorPoint = Vector2New(0, 0)
-                Panel.Position = UDim2New(0, X, 0, Pos.Y)
+                local Found
+                for _, Page in Window.Pages do
+                    if Page ~= SkipPage then
+                        for _, Sub in Page.SubPages do
+                            if type(Sub.Name) == "string" and StringFind(Sub.Name:lower(), "misc", 1, true) then
+                                Found = Sub
+                                break
+                            end
+                        end
+                    end
+                    if Found then
+                        break
+                    end
+                end
+
+                if not Found then
+                    for _, Page in Window.Pages do
+                        if Page ~= SkipPage then
+                            Found = Page:SubPage({Name = "Misc"})
+                            break
+                        end
+                    end
+                end
+
+                return PlayerList:Attach(Found)
             end
 
             function PlayerList:Apply()
-                local Show = PlayerList.Wanted and Library.MenuOpen ~= false
-                if Show and not Docked then
-                    Dock()
-                end
-
-                Items["Panel"].Instance.Visible = Show
-                if Show then
-                    FitSection()
-                    PlayerList:Refresh()
-                    task.delay(0.05, FitSection)
-                end
+                FitSection()
+                PlayerList:Refresh()
             end
 
+            -- compat: abre la tab donde esta la lista
             function PlayerList:SetVisibility(Bool)
-                PlayerList.Wanted = Bool
-                PlayerList:Apply()
+                local Sub = PlayerList.Page
+                if not Bool or not Sub or not Sub.Window then
+                    return
+                end
+
+                local Win = Sub.Window
+                if not Win.IsOpen then
+                    Win:SetOpen(true)
+                end
+                for _, Value in Win.Pages do
+                    Value:Turn(Value == Sub.Page)
+                end
+                for _, Value in Sub.Page.SubPages do
+                    Value:Turn(Value == Sub)
+                end
             end
 
             Library:Connect(Players.PlayerAdded, function()
@@ -4262,6 +4277,12 @@ local Library do
             FitSection()
 
             Library.PlayerListObj = PlayerList
+
+            -- si los menus ya estaban creados, engancha ya
+            if Library.ActiveWindow and Library.SettingsPageObj then
+                PlayerList:AutoAttach(Library.ActiveWindow, Library.SettingsPageObj)
+            end
+
             return PlayerList
         end
 
@@ -5516,7 +5537,7 @@ local Library do
                     AnchorPoint = Vector2New(0.5, 0.5),
                     Position = UDim2New(0.5, 0, 0.5, 0),
                     BorderColor3 = FromRGB(0, 0, 0),
-                    Size = UDim2New(0, 650, 0, 579),
+                    Size = UDim2New(0, 760, 0, 650),
                     BorderSizePixel = 0,
                     BackgroundColor3 = Library.Theme["Background"],
                     Theme = {BackgroundColor3 = "Background"}
@@ -5839,6 +5860,7 @@ local Library do
             Window:SetCenter()
             task.wait()
             Window:SetOpen(true)
+            Library.ActiveWindow = Window
             return setmetatable(Window, Library)
         end
 
@@ -8287,7 +8309,10 @@ local Library do
             end
         end
 
-        local DockRoot = nil
+        Library.SettingsPageObj = SettingsPage
+        if Library.PlayerListObj and Library.PlayerListObj.AutoAttach then
+            Library.PlayerListObj:AutoAttach(Window, SettingsPage)
+        end
 
         do
             local MenuSection = MenuSubPage:Section({Name = "Menu"}) do
@@ -8315,23 +8340,11 @@ local Library do
                     Library.SetFlags["Hotbar"] = Library.SetFlags["Inventory Viewer"]
                 end
 
-                if Library.PlayerListObj then
-                    PanelsSection:Toggle({Name = "Player List", Flag = "Player List", Default = false, Callback = function(Value)
-                        Library.PlayerListObj:SetVisibility(Value)
-                    end})
-                end
-
                 if Library.PreviewObj then
                     PanelsSection:Toggle({Name = "ESP Preview", Flag = "ESP Preview", Default = false, Callback = function(Value)
                         Library.PreviewObj:SetVisibility(Value)
                     end})
                 end
-
-                MenuSection:Toggle({Name = "Dock", Flag = "Dock", Default = true, Callback = function(Value)
-                    if DockRoot then
-                        DockRoot.Instance.Visible = Value
-                    end
-                end})
 
                 MenuSection:Label("Menu Keybind"):Keybind({
                     Name = "UI",
@@ -9290,200 +9303,7 @@ local Library do
             task.defer(FitSection)
         end
 
-        -- dock superior: nombre + accesos directos a la ventana y los paneles
-        do
-            local Entries = {
-                {Text = "Main", Active = function() return Window.IsOpen end, Click = function() Window:SetOpen(not Window.IsOpen) end},
-                {Text = "Players", Flag = "Player List"},
-                {Text = "Theme", Active = function() return Window.IsOpen and SettingsPage.Active and MenuSubPage.Active end, Click = function() OpenSettingsTab(MenuSubPage) end},
-                {Text = "Lua", Active = function() return Window.IsOpen and SettingsPage.Active and LuaSubPage.Active end, Click = function() OpenSettingsTab(LuaSubPage) end},
-                {Text = "Keybinds", Flag = "Keybind List"},
-                {Text = "Watermark", Flag = "Watermark"}
-            }
-
-            DockRoot = Instances:Create("Frame", {
-                Theme = {BackgroundColor3 = "Background"},
-                Parent = Library.Holder.Instance,
-                Name = "\0",
-                Position = UDim2New(0, 0, 0, 0),
-                Size = UDim2New(1, 0, 0, 24),
-                BorderColor3 = FromRGB(0, 0, 0),
-                BorderSizePixel = 0,
-                BackgroundColor3 = Library.Theme["Background"]
-            })
-            Instances:Create("UIStroke", {
-                Theme = {Color = "Outline"},
-                Parent = DockRoot.Instance,
-                Name = "\0",
-                Color = Library.Theme["Outline"],
-                ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-            })
-            Instances:Create("UIStroke", {
-                Theme = {Color = "Border"},
-                Parent = DockRoot.Instance,
-                Name = "\0",
-                Color = Library.Theme["Border"],
-                ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-                BorderOffset = UDimNew(0, 1)
-            })
-            Instances:Create("UIPadding", {
-                Parent = DockRoot.Instance,
-                Name = "\0",
-                PaddingLeft = UDimNew(0, 10),
-                PaddingRight = UDimNew(0, 6)
-            })
-            Instances:Create("UIListLayout", {
-                Parent = DockRoot.Instance,
-                Name = "\0",
-                FillDirection = Enum.FillDirection.Horizontal,
-                VerticalAlignment = Enum.VerticalAlignment.Center,
-                Padding = UDimNew(0, 6),
-                SortOrder = Enum.SortOrder.LayoutOrder
-            })
-
-            local DockTitle = Instances:Create("TextLabel", {
-                Theme = {TextColor3 = "Accent"},
-                Parent = DockRoot.Instance,
-                Name = "\0",
-                LayoutOrder = 1,
-                FontFace = Library.TitleFont or Library.MenuFont,
-                Text = "pchaxx13",
-                TextColor3 = Library.Theme["Accent"],
-                TextSize = 12,
-                BorderColor3 = FromRGB(0, 0, 0),
-                BackgroundTransparency = 1,
-                BorderSizePixel = 0,
-                Size = UDim2New(0, 0, 1, 0),
-                AutomaticSize = Enum.AutomaticSize.X,
-                BackgroundColor3 = FromRGB(255, 255, 255)
-            })
-            Instances:Create("UIPadding", {
-                Parent = DockTitle.Instance,
-                Name = "\0",
-                PaddingRight = UDimNew(0, 8)
-            })
-            Instances:Create("Frame", {
-                Theme = {BackgroundColor3 = "Outline"},
-                Parent = DockRoot.Instance,
-                Name = "\0",
-                LayoutOrder = 2,
-                Size = UDim2New(0, 1, 0, 12),
-                BorderColor3 = FromRGB(0, 0, 0),
-                BorderSizePixel = 0,
-                BackgroundColor3 = Library.Theme["Outline"]
-            })
-
-            local Buttons = { }
-            local Refresh = function()
-                for _, Data in Buttons do
-                    local Entry = Data.Entry
-                    local Active
-                    if Entry.Active then
-                        Active = Entry.Active()
-                    else
-                        Active = Library.Flags[Entry.Flag] and true or false
-                    end
-                    Data.Label.Instance.TextColor3 = (Active or Data.Hover) and Library.Theme["Text"] or Library.Theme["Inactive Text"]
-                end
-            end
-
-            for Index, Entry in Entries do
-                local Button = Instances:Create("TextButton", {
-                    Theme = {BackgroundColor3 = "Element"},
-                    Parent = DockRoot.Instance,
-                    Name = "\0",
-                    LayoutOrder = Index + 2,
-                    Text = "",
-                    AutoButtonColor = false,
-                    BackgroundColor3 = Library.Theme["Element"],
-                    BorderColor3 = FromRGB(0, 0, 0),
-                    BorderSizePixel = 0,
-                    Size = UDim2New(0, 0, 1, -6),
-                    AutomaticSize = Enum.AutomaticSize.X
-                })
-                Instances:Create("UIGradient", {
-                    Parent = Button.Instance,
-                    Name = "\0",
-                    Rotation = 90,
-                    Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(163, 163, 163))}
-                })
-                Instances:Create("UIStroke", {
-                    Theme = {Color = "Outline"},
-                    Parent = Button.Instance,
-                    Name = "\0",
-                    Color = Library.Theme["Outline"],
-                    ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-                })
-                Instances:Create("UIStroke", {
-                    Theme = {Color = "Border"},
-                    Parent = Button.Instance,
-                    Name = "\0",
-                    Color = Library.Theme["Border"],
-                    ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-                    BorderOffset = UDimNew(0, 1)
-                })
-                local Label = Instances:Create("TextLabel", {
-                    Parent = Button.Instance,
-                    Name = "\0",
-                    FontFace = Library.MenuFont,
-                    Text = Entry.Text,
-                    TextSize = 12,
-                    TextColor3 = Library.Theme["Inactive Text"],
-                    BorderColor3 = FromRGB(0, 0, 0),
-                    BackgroundTransparency = 1,
-                    BorderSizePixel = 0,
-                    Size = UDim2New(0, 0, 1, 0),
-                    AutomaticSize = Enum.AutomaticSize.X,
-                    BackgroundColor3 = FromRGB(255, 255, 255)
-                })
-                Instances:Create("UIPadding", {
-                    Parent = Label.Instance,
-                    Name = "\0",
-                    PaddingLeft = UDimNew(0, 10),
-                    PaddingRight = UDimNew(0, 10)
-                })
-                local Data = {Entry = Entry, Button = Button, Label = Label, Hover = false}
-                Buttons[Index] = Data
-
-                Button:Connect("MouseEnter", function()
-                    Data.Hover = true
-                    Button:Tween(nil, {BackgroundColor3 = Library.Theme["Hovered Element"]})
-                    Refresh()
-                end)
-                Button:Connect("MouseLeave", function()
-                    Data.Hover = false
-                    Button:Tween(nil, {BackgroundColor3 = Library.Theme["Element"]})
-                    Refresh()
-                end)
-                Button:Connect("MouseButton1Click", function()
-                    if Entry.Click then
-                        Library:SafeCall(Entry.Click)
-                    else
-                        local Set = Library.SetFlags[Entry.Flag]
-                        if Set then
-                            Set(not Library.Flags[Entry.Flag])
-                        end
-                    end
-                    Refresh()
-                end)
-            end
-
-            local Elapsed = 0
-            Library:Connect(RunService.Heartbeat, function(Delta)
-                Elapsed = Elapsed + Delta
-                if Elapsed < 0.15 then
-                    return
-                end
-                Elapsed = 0
-                Refresh()
-            end)
-
-            Library:RaiseZ(DockRoot, 55)
-            DockRoot.Instance.Visible = Library.Flags["Dock"] ~= false
-            Refresh()
-        end
-
-        -- al cargar, los elementos que salen por defecto quedan juntos en una columna a la izquierda, debajo del dock
+        -- al cargar, los elementos que salen por defecto quedan juntos en una columna a la izquierda
         task.spawn(function()
             task.wait(0.4)
 
@@ -9499,7 +9319,7 @@ local Library do
                 table.insert(Order, KeybindList.Items["KeybindsList"])
             end
 
-            local Y = 34
+            local Y = 10
             for _, Item in Order do
                 local Inst = Item.Instance
                 if Inst and Inst.Visible then
