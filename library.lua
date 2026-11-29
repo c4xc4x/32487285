@@ -5591,6 +5591,7 @@ local Library do
                     BorderColor3 = FromRGB(0, 0, 0),
                     Size = UDim2New(1, 0, 0, 46),
                     BorderSizePixel = 0,
+                    ClipsDescendants = true,
                     BackgroundColor3 = Library.Theme["Inline"],
                     Theme = {BackgroundColor3 = "Inline"}
                 })
@@ -5618,8 +5619,8 @@ local Library do
                 Items["Liner"] = Instances:Create("Frame", {
                     Parent = Items["Top"].Instance,
                     Name = "\0",
-                    AnchorPoint = Vector2New(0, 1),
-                    Position = UDim2New(0, 0, 1, 0),
+                    AnchorPoint = Vector2New(0, 0),
+                    Position = UDim2New(0, 0, 0, 0),
                     BorderColor3 = FromRGB(0, 0, 0),
                     Size = UDim2New(1, 0, 0, 2),
                     ZIndex = 2,
@@ -5634,7 +5635,7 @@ local Library do
                     ImageColor3 = Library.Theme["Glow"],
                     ScaleType = Enum.ScaleType.Slice,
                     ImageTransparency = Library.GlowTransparency,
-                    Size = UDim2New(1, 8, 1, 8),
+                    Size = UDim2New(1, 25, 1, 25),
                     AnchorPoint = Vector2New(0.5, 0.5),
                     Image = "http://www.roblox.com/asset/?id=18245826428",
                     BackgroundTransparency = 1,
@@ -8252,13 +8253,11 @@ local Library do
         -- cambia los iconos aqui si quieres otros (rbxassetid://...)
         local TabIcons = {
             Menu = "rbxassetid://124693018107383",
-            Theme = "rbxassetid://15571376653",
             Configs = "rbxassetid://7992557358",
             Lua = "rbxassetid://86962395649126"
         }
 
         local MenuSubPage = SettingsPage:SubPage({Name = "Menu", Icon = TabIcons.Menu})
-        local ThemeSubPage = SettingsPage:SubPage({Name = "Theme", Icon = TabIcons.Theme})
         local ConfigsSubPage = SettingsPage:SubPage({Name = "Configs", Icon = TabIcons.Configs})
         local LuaSubPage = SettingsPage:SubPage({Name = "Lua", Icon = TabIcons.Lua})
 
@@ -8278,10 +8277,9 @@ local Library do
         local DockRoot = nil
 
         do
-            local PanelsSection = MenuSubPage:Section({Name = "Panels"}) do
-            end
+            local MenuSection = MenuSubPage:Section({Name = "Menu"}) do
+                local PanelsSection = MenuSection
 
-            local MenuSection = MenuSubPage:Section({Name = "Settings"}) do
                 MenuSection:Toggle({Name = "Keybind List", Flag = "Keybind List", Default = true, Callback = function(Value)
                     KeybindList:SetVisibility(Value)
                 end})
@@ -8376,8 +8374,8 @@ local Library do
         end
 
         do
-            local ThemingSection = ThemeSubPage:Section({Name = "Theming"}) do
-                local ColorsSection = ThemeSubPage:Section({Name = "Colors"})
+            local ThemingSection = MenuSubPage:Section({Name = "Theme"}) do
+                local ColorsSection = ThemingSection
                 local ThemeDefaults = { }
                 for Name, Value in Library.Theme do
                     ThemeDefaults[Name] = Value
@@ -9264,7 +9262,7 @@ local Library do
             local Entries = {
                 {Text = "Main", Active = function() return Window.IsOpen end, Click = function() Window:SetOpen(not Window.IsOpen) end},
                 {Text = "Players", Flag = "Player List"},
-                {Text = "Theme", Active = function() return Window.IsOpen and SettingsPage.Active and ThemeSubPage.Active end, Click = function() OpenSettingsTab(ThemeSubPage) end},
+                {Text = "Theme", Active = function() return Window.IsOpen and SettingsPage.Active and MenuSubPage.Active end, Click = function() OpenSettingsTab(MenuSubPage) end},
                 {Text = "Lua", Active = function() return Window.IsOpen and SettingsPage.Active and LuaSubPage.Active end, Click = function() OpenSettingsTab(LuaSubPage) end},
                 {Text = "Keybinds", Flag = "Keybind List"},
                 {Text = "Watermark", Flag = "Watermark"}
