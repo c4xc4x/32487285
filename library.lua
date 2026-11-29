@@ -79,6 +79,7 @@ local Library do
         Folders = {
             Directory = "Pandora",
             Configs = "Pandora/Configs",
+            Themes = "Pandora/Themes",
             Assets = "Pandora/Images",
             Fonts = "Pandora/Fonts"
         },
@@ -8318,7 +8319,7 @@ local Library do
             return Panel
         end
 
-        local ThemePanel = MakePanel("Theme", 300, 330, "right")
+        local ThemePanel = MakePanel("Theme", 300, 700, "right", true)
         local SettingsPanel = MakePanel("Settings", 300, 670, "left", true)
         Library.ThemeObj = ThemePanel
         Library.SettingsObj = SettingsPanel
@@ -8335,7 +8336,7 @@ local Library do
                 end})
             end
 
-            local MenuSection = SettingsPanel:Section({Name = "Settings"}, 1, 0, 320) do
+            local MenuSection = SettingsPanel:Section({Name = "Menu"}, 1, 0, 320) do
                 MenuSection:Toggle({Name = "Keybind List", Flag = "Keybind List", Default = true, Callback = function(Value)
                     KeybindList:SetVisibility(Value)
                 end})
@@ -8436,7 +8437,7 @@ local Library do
         end
 
         do
-            local ThemingSection = ThemePanel:Section({Name = "Theme"}, 1, 0) do
+            local ThemingSection = ThemePanel:Section({Name = "Colors"}, 1, 0, 350) do
                 local Black, White = Color3.new(0, 0, 0), Color3.new(1, 1, 1)
 
                 local Presets = {
@@ -8454,53 +8455,77 @@ local Library do
                     Library:ChangeTheme(Name, Value)
                 end
 
-                ThemingSection:Label("Accent Color"):Colorpicker({
-                    Flag = "AccentColor",
-                    Default = Presets["Default"].Accent,
-                    Alpha = 0,
-                    Callback = function(Value)
+                local SetFlag = function(Flag, Value)
+                    local Set = Library.SetFlags[Flag]
+                    if Set then
+                        Set(Value)
+                    end
+                end
+
+                -- every color that has its own picker: {label, flag, theme key}
+                local Pickers = {
+                    {"Accent Color", "AccentColor", "Accent"},
+                    {"Glow Color", "GlowColor", "Glow"},
+                    {"Background", "BackgroundColor", "Background"},
+                    {"Inline", "InlineColor", "Inline"},
+                    {"Outline", "OutlineColor", "Outline"},
+                    {"Element", "ElementColor", "Element"},
+                    {"Text", "TextColor", "Text"},
+                    {"Inactive Text", "InactiveTextColor", "Inactive Text"}
+                }
+
+                local Callbacks = {
+                    ["Accent"] = function(Value)
+                        local Old = Library.Theme["Accent"]
+                        local GlowLinked = Library.Theme["Glow"] == Old
                         Apply("Accent", Value)
                         Apply("Dark Accent", Value:Lerp(Black, 0.35))
-                        Apply("Glow", Value)
-                    end
-                })
-
-                ThemingSection:Label("Background Color"):Colorpicker({
-                    Flag = "BackgroundColor",
-                    Default = Presets["Default"].Background,
-                    Alpha = 0,
-                    Callback = function(Value)
+                        if GlowLinked then
+                            SetFlag("GlowColor", Value)
+                        end
+                    end,
+                    ["Background"] = function(Value)
                         Apply("Background", Value)
                         Apply("Border", Value:Lerp(Black, 0.4))
-                        Apply("Inline", Value:Lerp(White, 0.025))
-                        Apply("Outline", Value:Lerp(White, 0.17))
-                        Apply("Element", Value:Lerp(White, 0.11))
                         Apply("Element 2", Value:Lerp(White, 0.18))
                         Apply("Hovered Element", Value:Lerp(White, 0.21))
-                    end
-                })
-
-                ThemingSection:Label("Text Color"):Colorpicker({
-                    Flag = "TextColor",
-                    Default = Presets["Default"].Text,
-                    Alpha = 0,
-                    Callback = function(Value)
+                        SetFlag("InlineColor", Value:Lerp(White, 0.025))
+                        SetFlag("OutlineColor", Value:Lerp(White, 0.17))
+                        SetFlag("ElementColor", Value:Lerp(White, 0.11))
+                        SetFlag("InactiveTextColor", Library.Theme["Text"]:Lerp(Value, 0.42))
+                    end,
+                    ["Text"] = function(Value)
                         Apply("Text", Value)
-                        Apply("Inactive Text", Value:Lerp(Library.Theme["Background"], 0.42))
+                        SetFlag("InactiveTextColor", Value:Lerp(Library.Theme["Background"], 0.42))
                     end
-                })
+                }
+
+                for _, Data in Pickers do
+                    local Key = Data[3]
+                    ThemingSection:Label(Data[1]):Colorpicker({
+                        Flag = Data[2],
+                        Default = Library.Theme[Key],
+                        Alpha = 0,
+                        Callback = function(Value)
+                            local Custom = Callbacks[Key]
+                            if Custom then
+                                Custom(Value)
+                            else
+                                Apply(Key, Value)
+                            end
+                        end
+                    })
+                end
 
                 local SetPreset = function(Name)
                     local Preset = Presets[Name]
                     if not Preset then
                         return
                     end
-                    for Flag, Color in {AccentColor = Preset.Accent, BackgroundColor = Preset.Background, TextColor = Preset.Text} do
-                        local Set = Library.SetFlags[Flag]
-                        if Set then
-                            Set(Color)
-                        end
-                    end
+                    SetFlag("AccentColor", Preset.Accent)
+                    SetFlag("GlowColor", Preset.Accent)
+                    SetFlag("BackgroundColor", Preset.Background)
+                    SetFlag("TextColor", Preset.Text)
                 end
 
                 ThemingSection:Dropdown({
@@ -8543,6 +8568,114 @@ local Library do
                         SetPreset("Default")
                     end
                 })
+
+                -- saved themes
+                local SavesSection = ThemePanel:Section({Name = "Saved themes"}, 1, 0, 290) do
+                    local ThemeName, ThemeSelected = "", nil
+                    local Folder = Library.Folders.Themes
+
+                    local Notify = function(Text)
+                        task.spawn(function()
+                            Library:Notification(Text, 2, Library.Theme.Accent)
+                        end)
+                    end
+
+                    local ThemesSearchbox = SavesSection:Searchbox({
+                        Name = "Themes list",
+                        Flag = "Themes list",
+                        Multi = false,
+                        Items = { },
+                        Callback = function(Value)
+                            ThemeSelected = Value
+                        end
+                    })
+
+                    local RefreshList = function()
+                        local Names = { }
+                        for _, File in listfiles(Folder) do
+                            local Name = File:match("([^/\\]+)%.json$")
+                            if Name then
+                                TableInsert(Names, Name)
+                            end
+                        end
+                        ThemesSearchbox:Refresh(Names)
+                    end
+
+                    SavesSection:Textbox({
+                        Name = "Theme name",
+                        Default = "",
+                        Flag = "ThemeName",
+                        Placeholder = "...",
+                        Callback = function(Value)
+                            ThemeName = Value
+                        end
+                    })
+
+                    SavesSection:Button({
+                        Name = "Save",
+                        Callback = function()
+                            local Name = (ThemeName ~= "" and ThemeName) or ThemeSelected
+                            if not Name or Name == "" then
+                                return
+                            end
+                            local Data = {GlowTransparency = Library.GlowTransparency}
+                            for _, Info in Pickers do
+                                Data[Info[3]] = Library.Theme[Info[3]]:ToHex()
+                            end
+                            writefile(Folder .. "/" .. Name .. ".json", HttpService:JSONEncode(Data))
+                            RefreshList()
+                            Notify("theme saved: " .. Name)
+                        end
+                    })
+
+                    SavesSection:Button({
+                        Name = "Load",
+                        Callback = function()
+                            if not ThemeSelected or not isfile(Folder .. "/" .. ThemeSelected .. ".json") then
+                                return
+                            end
+                            local Ok, Data = pcall(function()
+                                return HttpService:JSONDecode(readfile(Folder .. "/" .. ThemeSelected .. ".json"))
+                            end)
+                            if not Ok or type(Data) ~= "table" then
+                                Notify("failed to load " .. ThemeSelected)
+                                return
+                            end
+                            -- background first (it derives the rest), then the exact saved values
+                            local Order = {"Accent", "Glow", "Background", "Inline", "Outline", "Element", "Text", "Inactive Text"}
+                            for _, Key in Order do
+                                if type(Data[Key]) == "string" then
+                                    for _, Info in Pickers do
+                                        if Info[3] == Key then
+                                            SetFlag(Info[2], Color3.fromHex(Data[Key]))
+                                        end
+                                    end
+                                end
+                            end
+                            if type(Data.GlowTransparency) == "number" then
+                                SetFlag("GlowTransparency", Data.GlowTransparency)
+                            end
+                            Notify("theme loaded: " .. ThemeSelected)
+                        end
+                    })
+
+                    SavesSection:Button({
+                        Name = "Delete",
+                        Callback = function()
+                            if ThemeSelected and isfile(Folder .. "/" .. ThemeSelected .. ".json") then
+                                delfile(Folder .. "/" .. ThemeSelected .. ".json")
+                                RefreshList()
+                            end
+                        end
+                    })
+
+                    SavesSection:Button({
+                        Name = "Refresh",
+                        Callback = RefreshList
+                    })
+
+                    RefreshList()
+                end
             end
         end
 
@@ -9421,6 +9554,7 @@ local Library do
         do
             local Entries = {
                 {Text = "Main", Active = function() return Window.IsOpen end, Click = function() Window:SetOpen(not Window.IsOpen) end},
+                {Text = "Menu", Flag = "Settings Panel"},
                 {Text = "Players", Flag = "Player List"},
                 {Text = "Theme", Flag = "Theme Panel"},
                 {Text = "Lua", Flag = "Lua Panel"},
