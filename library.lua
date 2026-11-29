@@ -8250,7 +8250,7 @@ local Library do
 
         local MenuSubPage = SettingsPage:SubPage({Name = "Menu", Icon = "rbxassetid://124693018107383"})
 
-        -- paneles flotantes (como Player List y Lua): se abren con un toggle de la pestaña Menu
+        -- floating panels (like Player List and Lua): opened with a toggle in the Menu tab
         local MakePanel = function(Title, Width, Height, Side, Vertical)
             local Items = Library:CreatePanel(Title, Width, UDim2New(0, 0, 0, 0), nil, nil, true) do
                 Items["Panel"].Instance.Visible = false
@@ -8318,7 +8318,7 @@ local Library do
             return Panel
         end
 
-        local ThemePanel = MakePanel("Theme", 300, 440, "right")
+        local ThemePanel = MakePanel("Theme", 300, 330, "right")
         local SettingsPanel = MakePanel("Settings", 300, 670, "left", true)
         Library.ThemeObj = ThemePanel
         Library.SettingsObj = SettingsPanel
@@ -8335,7 +8335,7 @@ local Library do
                 end})
             end
 
-            local MenuSection = SettingsPanel:Section({Name = "Menu"}, 1, 0, 320) do
+            local MenuSection = SettingsPanel:Section({Name = "Settings"}, 1, 0, 320) do
                 MenuSection:Toggle({Name = "Keybind List", Flag = "Keybind List", Default = true, Callback = function(Value)
                     KeybindList:SetVisibility(Value)
                 end})
@@ -8347,9 +8347,6 @@ local Library do
                 if Library.IndicatorObj then
                     PanelsSection:Toggle({Name = "Player Indicator", Flag = "Player Indicator", Default = true, Callback = function(Value)
                         Library.IndicatorObj:SetVisibility(Value)
-                    end})
-                    MenuSection:Toggle({Name = "Indicator follow", Flag = "Indicator Follow", Default = false, Callback = function(Value)
-                        Library.IndicatorObj:SetFollow(Value)
                     end})
                 end
 
@@ -8439,35 +8436,84 @@ local Library do
         end
 
         do
-            local ThemingSection = ThemePanel:Section({Name = "Theming"}, 1, 0) do
-                local AccentLabel = ThemingSection:Label("Accent Color")
-                AccentLabel:Colorpicker({
+            local ThemingSection = ThemePanel:Section({Name = "Theme"}, 1, 0) do
+                local Black, White = Color3.new(0, 0, 0), Color3.new(1, 1, 1)
+
+                local Presets = {
+                    ["Default"] = {Accent = FromRGB(165, 165, 165), Background = FromRGB(15, 15, 15), Text = FromRGB(255, 255, 255)},
+                    ["Midnight"] = {Accent = FromRGB(110, 140, 255), Background = FromRGB(12, 14, 24), Text = FromRGB(240, 242, 255)},
+                    ["Ocean"] = {Accent = FromRGB(60, 190, 210), Background = FromRGB(10, 20, 24), Text = FromRGB(235, 250, 252)},
+                    ["Rose"] = {Accent = FromRGB(235, 90, 140), Background = FromRGB(22, 12, 16), Text = FromRGB(255, 240, 245)},
+                    ["Emerald"] = {Accent = FromRGB(70, 200, 120), Background = FromRGB(10, 20, 14), Text = FromRGB(236, 252, 241)},
+                    ["Light"] = {Accent = FromRGB(60, 110, 230), Background = FromRGB(235, 235, 240), Text = FromRGB(20, 20, 25)}
+                }
+                local PresetNames = {"Default", "Midnight", "Ocean", "Rose", "Emerald", "Light"}
+
+                local Apply = function(Name, Value)
+                    Library.Theme[Name] = Value
+                    Library:ChangeTheme(Name, Value)
+                end
+
+                ThemingSection:Label("Accent Color"):Colorpicker({
                     Flag = "AccentColor",
-                    Default = Library.Theme.Accent,
+                    Default = Presets["Default"].Accent,
                     Alpha = 0,
                     Callback = function(Value)
-                        Library.Theme.Accent = Value
-                        Library:ChangeTheme("Accent", Value)
+                        Apply("Accent", Value)
+                        Apply("Dark Accent", Value:Lerp(Black, 0.35))
+                        Apply("Glow", Value)
                     end
                 })
 
-                AccentLabel:Colorpicker({
-                    Flag = "DarkAccentColor",
-                    Default = Library.Theme["Dark Accent"],
+                ThemingSection:Label("Background Color"):Colorpicker({
+                    Flag = "BackgroundColor",
+                    Default = Presets["Default"].Background,
                     Alpha = 0,
                     Callback = function(Value)
-                        Library.Theme["Dark Accent"] = Value
-                        Library:ChangeTheme("Dark Accent", Value)
+                        Apply("Background", Value)
+                        Apply("Border", Value:Lerp(Black, 0.4))
+                        Apply("Inline", Value:Lerp(White, 0.025))
+                        Apply("Outline", Value:Lerp(White, 0.17))
+                        Apply("Element", Value:Lerp(White, 0.11))
+                        Apply("Element 2", Value:Lerp(White, 0.18))
+                        Apply("Hovered Element", Value:Lerp(White, 0.21))
                     end
                 })
 
-                ThemingSection:Label("Glow Color"):Colorpicker({
-                    Flag = "GlowColor",
-                    Default = Library.Theme["Glow"],
+                ThemingSection:Label("Text Color"):Colorpicker({
+                    Flag = "TextColor",
+                    Default = Presets["Default"].Text,
                     Alpha = 0,
                     Callback = function(Value)
-                        Library.Theme["Glow"] = Value
-                        Library:ChangeTheme("Glow", Value)
+                        Apply("Text", Value)
+                        Apply("Inactive Text", Value:Lerp(Library.Theme["Background"], 0.42))
+                    end
+                })
+
+                local SetPreset = function(Name)
+                    local Preset = Presets[Name]
+                    if not Preset then
+                        return
+                    end
+                    for Flag, Color in {AccentColor = Preset.Accent, BackgroundColor = Preset.Background, TextColor = Preset.Text} do
+                        local Set = Library.SetFlags[Flag]
+                        if Set then
+                            Set(Color)
+                        end
+                    end
+                end
+
+                ThemingSection:Dropdown({
+                    Name = "Preset",
+                    Flag = "ThemePreset",
+                    Items = PresetNames,
+                    Default = "Default",
+                    Multi = false,
+                    Callback = function(Value)
+                        if type(Value) == "table" then
+                            Value = Value[1]
+                        end
+                        SetPreset(Value)
                     end
                 })
 
@@ -8491,28 +8537,23 @@ local Library do
                     end
                 })
 
-                for Index, Name in {"Border", "Outline", "Background", "Inline", "Text", "Inactive Text", "Element", "Element 2", "Hovered Element"} do
-                    ThemingSection:Label(Name):Colorpicker({
-                        Flag = Name .. "Theming",
-                        Default = Library.Theme[Name],
-                        Alpha = 0,
-                        Callback = function(Value)
-                            Library.Theme[Name] = Value
-                            Library:ChangeTheme(Name, Value)
-                        end
-                    })
-                end
+                ThemingSection:Button({
+                    Name = "Reset colors",
+                    Callback = function()
+                        SetPreset("Default")
+                    end
+                })
             end
         end
 
         do
-            local ConfigsSection = SettingsPanel:Section({Name = "Profiles"}, 1, 0, 290) do
+            local ConfigsSection = SettingsPanel:Section({Name = "Configs"}, 1, 0, 290) do
                 local ConfigName
                 local ConfigSelected
 
                 local ConfigsSearchbox = ConfigsSection:Searchbox({
-                    Name = "Profiles list",
-                    Flag = "Profiles list",
+                    Name = "Configs list",
+                    Flag = "Configs list",
                     Multi = false,
                     Items = { },
                     Callback = function(Value)
@@ -9376,7 +9417,7 @@ local Library do
             FitSection()
         end
 
-        -- dock superior: nombre + accesos directos a la ventana y los paneles
+        -- top dock: name + shortcuts to the window and panels
         do
             local Entries = {
                 {Text = "Main", Active = function() return Window.IsOpen end, Click = function() Window:SetOpen(not Window.IsOpen) end},
@@ -9569,7 +9610,7 @@ local Library do
             Refresh()
         end
 
-        -- al cargar, los elementos que salen por defecto quedan juntos en una columna a la izquierda, debajo del dock
+        -- on load, default-visible elements are grouped in a column on the left, below the dock
         task.spawn(function()
             task.wait(0.4)
 
