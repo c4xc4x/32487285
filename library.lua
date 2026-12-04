@@ -6085,7 +6085,7 @@ local Library do
                     BorderColor3 = FromRGB(0, 0, 0),
                     Image = Page.Icon,
                     AnchorPoint = Vector2New(0.5, 0.5),
-                    Size = UDim2New(0, 25, 0, 25),
+                    Size = UDim2New(0, 18, 0, 18),
                     BackgroundTransparency = 1,
                     Position = UDim2New(0.5, 0, 0.5, 0),
                     BorderSizePixel = 0,
@@ -6299,19 +6299,6 @@ local Library do
                     Name = "\0",
                     PaddingRight = UDimNew(0, 10),
                     PaddingLeft = UDimNew(0, 10)
-                })
-
-                Instances:Create("Frame", {
-                    Parent = Items["Header"].Instance,
-                    Name = "\0",
-                    AnchorPoint = Vector2New(0, 1),
-                    Position = UDim2New(0, 0, 1, 0),
-                    BorderColor3 = FromRGB(0, 0, 0),
-                    Size = UDim2New(1, 0, 0, 1),
-                    ZIndex = 2,
-                    BorderSizePixel = 0,
-                    BackgroundColor3 = Library.Theme["Outline"],
-                    Theme = {BackgroundColor3 = "Outline"}
                 })
 
                 Items["Elements"] = Instances:Create("ScrollingFrame", {
