@@ -3564,6 +3564,54 @@ local Library do
                 KeybindList:UpdateSize()
             end
 
+            -- red de seguridad: cada frame se comprueba que la lista este como toca
+            -- (visible con keybinds activos o con la UI abierta, y con la UI cerrada tambien si hay activos)
+            local LastRefresh = 0
+            Library:Connect(RunService.Heartbeat, function()
+                local List = Items["KeybindsList"].Instance
+                local Widget = Items["Widget"].Instance
+
+                if List.Parent ~= Library.Holder.Instance then
+                    List.Parent = Library.Holder.Instance
+                end
+
+                if Widget.Parent ~= Library.Holder.Instance then
+                    Widget.Parent = Library.Holder.Instance
+                end
+
+                local Active = 0
+                for Index, Value in KeybindList.Keys do
+                    if Value.Showing then
+                        Active += 1
+                    end
+                end
+
+                local NormalOn = Enabled and Style == "Normal"
+
+                if NormalOn and (Active > 0 or Library.MenuOpen == true) then
+                    if not List.Visible then
+                        ListShown = true
+                        List.Visible = true
+                    end
+
+                    -- re-medir de vez en cuando por si el tamano se quedo mal
+                    if Active > 0 and os.clock() - LastRefresh > 1 then
+                        LastRefresh = os.clock()
+                        KeybindList:UpdateSize(true)
+                    end
+                elseif List.Visible and not ListShown then
+                    List.Visible = false
+                elseif not NormalOn and List.Visible then
+                    ListShown = false
+                    List.Visible = false
+                end
+
+                local WidgetOn = Enabled and Style == "Widget"
+                if Widget.Visible ~= WidgetOn then
+                    Widget.Visible = WidgetOn
+                end
+            end)
+
             function KeybindList:SetStyle(Name)
                 Style = (Name == "Widget" or Name == "Text") and "Widget" or "Normal"
                 KeybindList.Style = Style
@@ -8359,13 +8407,8 @@ local Library do
 
             local Refresh
 
-            -- pone en gris los textos y los controles (slider, dropdown, etc) cuando el elemento esta bloqueado
-            -- y lo restaura al desbloquear. El fondo de la seccion no se toca.
-            local DimColor = function(Color)
-                local H, S, V = Color:ToHSV()
-                return Color3.fromHSV(H, S * 0.1, V):Lerp(Library.Theme["Inline"], 0.4)
-            end
-
+            -- pone en gris SOLO los textos cuando el elemento esta bloqueado y los restaura al desbloquear.
+            -- Los colores de sliders, dropdowns, checkboxes y fondos no se tocan.
             local DimText = function(State, Locked)
                 local Skip = { }
                 for _, Overlay in State.Overlays do
@@ -8398,21 +8441,6 @@ local Library do
                                     Saved.TextColor3 = Object.TextColor3
                                 end
                                 Goal.TextColor3 = DimTextColor
-                            end
-
-                            -- solo fondos que se ven (los transparentes son contenedores / el fondo de la seccion)
-                            if Object:IsA("GuiObject") and Object.BackgroundTransparency < 0.95 then
-                                if Saved.BackgroundColor3 == nil then
-                                    Saved.BackgroundColor3 = Object.BackgroundColor3
-                                end
-                                Goal.BackgroundColor3 = DimColor(Saved.BackgroundColor3)
-                            end
-
-                            if Object:IsA("ImageLabel") or Object:IsA("ImageButton") then
-                                if Saved.ImageColor3 == nil then
-                                    Saved.ImageColor3 = Object.ImageColor3
-                                end
-                                Goal.ImageColor3 = DimColor(Saved.ImageColor3)
                             end
 
                             if next(Goal) then
