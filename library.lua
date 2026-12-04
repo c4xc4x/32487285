@@ -200,7 +200,7 @@ local Library do
 
     local Themes = {
         ["Preset"] = {
-            ["Border"] = FromRGB(9, 9, 9),
+            ["Border"] = FromRGB(3, 3, 3),
             ["Outline"] = FromRGB(55, 55, 55),
             ["Background"] = FromRGB(15, 15, 15),
             ["Inline"] = FromRGB(21, 21, 21),
@@ -5685,24 +5685,6 @@ local Library do
 
                 Items["Logo"].Instance.Text = ""
 
-                -- glow alrededor de toda la ventana
-                Items["Glow"] = Instances:Create("ImageLabel", {
-                    Parent = Items["MainFrame"].Instance,
-                    Name = "\0",
-                    ImageColor3 = Library.Theme["Glow"],
-                    ScaleType = Enum.ScaleType.Slice,
-                    ImageTransparency = Library.GlowTransparency,
-                    Size = UDim2New(1, 45, 1, 45),
-                    AnchorPoint = Vector2New(0.5, 0.5),
-                    Image = "http://www.roblox.com/asset/?id=18245826428",
-                    BackgroundTransparency = 1,
-                    Position = UDim2New(0.5, 0, 0.5, 0),
-                    BorderSizePixel = 0,
-                    ZIndex = 0,
-                    SliceCenter = Rect.new(Vector2.new(21, 21), Vector2.new(79, 79)),
-                    Theme = {ImageColor3 = "Glow"}
-                })
-
                 -- linea gris bajo la barra del titulo para separarla del contenido
                 Items["TopLine"] = Instances:Create("Frame", {
                     Parent = Items["Top"].Instance,
@@ -6292,22 +6274,6 @@ local Library do
                     BorderSizePixel = 0,
                     BackgroundColor3 = Library.Theme["Accent"]
                 })  Items["Liner"]:AddToTheme({BackgroundColor3 = "Accent"})
-
-                Instances:Create("ImageLabel", {
-                    Parent = Items["Liner"].Instance,
-                    Name = "\0",
-                    ImageColor3 = Library.Theme["Glow"],
-                    ScaleType = Enum.ScaleType.Slice,
-                    ImageTransparency = Library.GlowTransparency,
-                    Size = UDim2New(1, 25, 1, 25),
-                    AnchorPoint = Vector2New(0.5, 0.5),
-                    Image = "http://www.roblox.com/asset/?id=18245826428",
-                    BackgroundTransparency = 1,
-                    Position = UDim2New(0.5, 0, 0.5, 0),
-                    BorderSizePixel = 0,
-                    SliceCenter = Rect.new(Vector2.new(21, 21), Vector2.new(79, 79)),
-                    Theme = {ImageColor3 = "Glow"}
-                })
 
                 Items["Text"] = Instances:Create("TextLabel", {
                     Parent = Items["Header"].Instance,
