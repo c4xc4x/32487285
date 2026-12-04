@@ -929,7 +929,7 @@ local Library do
         -- fuentes cuyo archivo se descarga codificado en base64 (hay que decodificarlo antes de guardarlo como .ttf)
         Library.UIFontBase64 = { ["Monocraft"] = true }
         -- ajuste de tamaño de texto por fuente (si Monocraft se ve grande/chico, cambia este numero: -1, 0, 1...)
-        Library.UIFontSizeDelta = { ["Monocraft"] = 0 }
+        Library.UIFontSizeDelta = { ["Monocraft"] = -1 }
         Library.UIFontCache = { ["Proggy Clean"] = ProggyClean }
         Library.UIFontName = "Proggy Clean"
 
