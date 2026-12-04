@@ -3463,12 +3463,56 @@ local Library do
                 TweenService:Create(Object, KeybindTweenInfo, Goal):Play()
             end
 
-            function KeybindList:UpdateSize()
-                if Items["KeybindsList"].Instance.Parent ~= Library.Holder.Instance then
-                    Items["KeybindsList"].Instance.Parent = Library.Holder.Instance
+            local ListShown = false
+            local HideToken = 0
+
+            function KeybindList:UpdateSize(Rechecked)
+                local List = Items["KeybindsList"].Instance
+                local Widget = Items["Widget"].Instance
+
+                if List.Parent ~= Library.Holder.Instance then
+                    List.Parent = Library.Holder.Instance
                 end
 
-                local Width = 50
+                if Widget.Parent ~= Library.Holder.Instance then
+                    Widget.Parent = Library.Holder.Instance
+                end
+
+                local Active = 0
+                for Index, Value in KeybindList.Keys do
+                    if Value.Showing then
+                        Active += 1
+                    end
+                end
+
+                KeybindList.ActiveCount = Active
+
+                -- widget: solo se ve con el toggle activo (las filas se animan solas)
+                Widget.Visible = Enabled and Style == "Widget"
+
+                -- normal: solo se ve si el toggle esta activo Y hay algun keybind activo
+                if Enabled and Style == "Normal" and Active > 0 then
+                    HideToken += 1
+                    ListShown = true
+                    List.Visible = true
+                elseif not (Enabled and Style == "Normal") then
+                    HideToken += 1
+                    ListShown = false
+                    List.Visible = false
+                elseif ListShown then
+                    -- ya no queda ninguno: esperar a que termine la animacion de salida
+                    HideToken += 1
+                    local Token = HideToken
+
+                    task.delay(KeybindTweenInfo.Time, function()
+                        if HideToken == Token and KeybindList.ActiveCount == 0 then
+                            ListShown = false
+                            List.Visible = false
+                        end
+                    end)
+                end
+
+                local Width = 0
                 local Y = 6
                 local Count = 0
 
@@ -3491,15 +3535,22 @@ local Library do
                     end
                 end
 
-                local TargetHeight = Count > 0 and math.max(25, Y + 5) or 25
+                -- si el texto aun no tiene medidas (la lista acababa de aparecer), medir otra vez en el siguiente frame
+                if Count > 0 and not Rechecked then
+                    task.spawn(function()
+                        RunService.RenderStepped:Wait()
+                        KeybindList:UpdateSize(true)
+                    end)
+                end
 
-                Items["Content"].Instance.Size = UDim2New(0, Width, 0, TargetHeight)
+                if Count > 0 then
+                    local TargetHeight = math.max(25, Y + 5)
 
-                Play(Items["Inline"].Instance, {Size = UDim2New(0, Width + 14, 0, TargetHeight)})
-                Play(Items["KeybindsList"].Instance, {Size = UDim2New(0, Width + 34, 0, TargetHeight + 28)})
+                    Items["Content"].Instance.Size = UDim2New(0, Width, 0, TargetHeight)
 
-                Items["KeybindsList"].Instance.Visible = Enabled and Style == "Normal"
-                Items["Widget"].Instance.Visible = Enabled and Style == "Widget"
+                    Play(Items["Inline"].Instance, {Size = UDim2New(0, Width + 14, 0, TargetHeight)})
+                    Play(Items["KeybindsList"].Instance, {Size = UDim2New(0, Width + 34, 0, TargetHeight + 28)})
+                end
             end
 
             function KeybindList:SetVisibility(Bool)
@@ -3512,29 +3563,6 @@ local Library do
                 KeybindList.Style = Style
                 KeybindList:UpdateSize()
             end
-
-            -- nunca desaparece (con la UI abierta o cerrada) salvo que el toggle este apagado
-            Library:Connect(RunService.Heartbeat, function()
-                local List = Items["KeybindsList"].Instance
-
-                if List.Parent ~= Library.Holder.Instance then
-                    List.Parent = Library.Holder.Instance
-                end
-
-                local Widget = Items["Widget"].Instance
-
-                if Widget.Parent ~= Library.Holder.Instance then
-                    Widget.Parent = Library.Holder.Instance
-                end
-
-                if List.Visible ~= (Enabled and Style == "Normal") then
-                    List.Visible = Enabled and Style == "Normal"
-                end
-
-                if Widget.Visible ~= (Enabled and Style == "Widget") then
-                    Widget.Visible = Enabled and Style == "Widget"
-                end
-            end)
 
             function KeybindList:Add(Name, Mode)
                 local NewKeyText = Instances:Create("TextLabel", {
@@ -5736,7 +5764,7 @@ local Library do
                     AnchorPoint = Vector2New(0.5, 0.5),
                     Position = UDim2New(0.5, 0, 0.5, 0),
                     BorderColor3 = FromRGB(0, 0, 0),
-                    Size = UDim2New(0, 760, 0, 650),
+                    Size = UDim2New(0, 760, 0, 664),
                     BorderSizePixel = 0,
                     BackgroundColor3 = Library.Theme["Background"],
                     Theme = {BackgroundColor3 = "Background"}
@@ -8495,9 +8523,12 @@ local Library do
 
                         Register(Element, Roots, Kind == "Toggle")
 
+                        local Linked = false
+
                         if type(Data) == "table" then
                             local Depends = Data.Depends or Data.depends or Data.DependsOn or Data.dependson
                             if type(Depends) == "table" then
+                                Linked = true
                                 if Depends.DependencyState then
                                     Library:LinkElement(Depends, Element)
                                 else
@@ -8506,6 +8537,24 @@ local Library do
                                     end
                                 end
                             end
+                        end
+
+                        -- auto: los sliders/dropdowns/textboxes que van justo despues de un toggle dependen de ese toggle
+                        -- (se corta en el siguiente toggle, boton o label). Se puede apagar con AutoDepend = false
+                        -- en el elemento, con NoAutoDepend = true en la pagina, o con Library.AutoDepend = false
+                        local Page = self.Page
+                        local AutoAllowed = Library.AutoDepend ~= false
+                            and not (type(Page) == "table" and Page.NoAutoDepend)
+                            and not (type(Data) == "table" and (Data.AutoDepend == false or Data.autodepend == false))
+
+                        if Kind == "Toggle" then
+                            self.AutoDependParent = Element
+                        elseif Kind == "Slider" or Kind == "Dropdown" or Kind == "Searchbox" or Kind == "Textbox" then
+                            if AutoAllowed and not Linked and self.AutoDependParent then
+                                Library:LinkElement(self.AutoDependParent, Element)
+                            end
+                        else
+                            self.AutoDependParent = nil
                         end
 
                         return Element
@@ -8529,6 +8578,10 @@ local Library do
         local MenuSubPage = SettingsPage:SubPage({Name = "Menu", Icon = TabIcons.Menu})
         local ConfigsSubPage = SettingsPage:SubPage({Name = "Configs", Icon = TabIcons.Configs})
         local LuaSubPage = SettingsPage:SubPage({Name = "Lua", Icon = TabIcons.Lua})
+
+        MenuSubPage.NoAutoDepend = true
+        ConfigsSubPage.NoAutoDepend = true
+        LuaSubPage.NoAutoDepend = true
 
         -- abre la ventana y salta a una tab de Settings (lo usa el dock)
         local OpenSettingsTab = function(Sub)
