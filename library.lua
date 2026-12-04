@@ -5683,31 +5683,20 @@ local Library do
 
                 Items["Logo"].Instance.Text = ""
 
-                Items["Liner"] = Instances:Create("Frame", {
-                    Parent = Items["Top"].Instance,
-                    Name = "\0",
-                    AnchorPoint = Vector2New(0, 0),
-                    Position = UDim2New(0, 4, 0, 4),
-                    BorderColor3 = FromRGB(0, 0, 0),
-                    Size = UDim2New(1, -8, 0, 2),
-                    ZIndex = 2,
-                    BorderSizePixel = 0,
-                    BackgroundColor3 = Library.Theme["Accent"],
-                    Theme = {BackgroundColor3 = "Accent"}
-                })
-
+                -- glow alrededor de toda la ventana
                 Items["Glow"] = Instances:Create("ImageLabel", {
-                    Parent = Items["Liner"].Instance,
+                    Parent = Items["MainFrame"].Instance,
                     Name = "\0",
                     ImageColor3 = Library.Theme["Glow"],
                     ScaleType = Enum.ScaleType.Slice,
                     ImageTransparency = Library.GlowTransparency,
-                    Size = UDim2New(1, 25, 1, 25),
+                    Size = UDim2New(1, 45, 1, 45),
                     AnchorPoint = Vector2New(0.5, 0.5),
                     Image = "http://www.roblox.com/asset/?id=18245826428",
                     BackgroundTransparency = 1,
                     Position = UDim2New(0.5, 0, 0.5, 0),
                     BorderSizePixel = 0,
+                    ZIndex = 0,
                     SliceCenter = Rect.new(Vector2.new(21, 21), Vector2.new(79, 79)),
                     Theme = {ImageColor3 = "Glow"}
                 })
