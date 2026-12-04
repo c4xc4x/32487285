@@ -2710,7 +2710,9 @@ local Library do
                 end
 
                 KeyListItem:SetText(Data.Name, Keybind.Mode, Keybind.Value)
-                KeyListItem:Set(Keybind.Toggled)
+
+                local Bound = Keybind.Value ~= "" and Keybind.Value ~= "None" and Keybind.Value ~= "[None]"
+                KeyListItem:Set(Keybind.Toggled and Bound)
             end
 
             function Keybind:SetMode(Mode)
@@ -3490,8 +3492,10 @@ local Library do
                 -- widget: solo se ve con el toggle activo (las filas se animan solas)
                 Widget.Visible = Enabled and Style == "Widget"
 
-                -- normal: solo se ve si el toggle esta activo Y hay algun keybind activo
-                if Enabled and Style == "Normal" and Active > 0 then
+                -- normal: con el toggle activo se ve si hay keybinds activos o mientras la UI esta abierta
+                local WantShown = Enabled and Style == "Normal" and (Active > 0 or Library.MenuOpen == true)
+
+                if WantShown then
                     HideToken += 1
                     ListShown = true
                     List.Visible = true
@@ -3500,12 +3504,12 @@ local Library do
                     ListShown = false
                     List.Visible = false
                 elseif ListShown then
-                    -- ya no queda ninguno: esperar a que termine la animacion de salida
+                    -- ya no queda ninguno y la UI esta cerrada: se va junto con la animacion de salida
                     HideToken += 1
                     local Token = HideToken
 
-                    task.delay(KeybindTweenInfo.Time, function()
-                        if HideToken == Token and KeybindList.ActiveCount == 0 then
+                    task.delay(0.15, function()
+                        if HideToken == Token and KeybindList.ActiveCount == 0 and Library.MenuOpen ~= true then
                             ListShown = false
                             List.Visible = false
                         end
@@ -3543,14 +3547,16 @@ local Library do
                     end)
                 end
 
-                if Count > 0 then
-                    local TargetHeight = math.max(25, Y + 5)
-
-                    Items["Content"].Instance.Size = UDim2New(0, Width, 0, TargetHeight)
-
-                    Play(Items["Inline"].Instance, {Size = UDim2New(0, Width + 14, 0, TargetHeight)})
-                    Play(Items["KeybindsList"].Instance, {Size = UDim2New(0, Width + 34, 0, TargetHeight + 28)})
+                if Count == 0 then
+                    Width = 50
                 end
+
+                local TargetHeight = Count > 0 and math.max(25, Y + 5) or 25
+
+                Items["Content"].Instance.Size = UDim2New(0, Width, 0, TargetHeight)
+
+                Play(Items["Inline"].Instance, {Size = UDim2New(0, Width + 14, 0, TargetHeight)})
+                Play(Items["KeybindsList"].Instance, {Size = UDim2New(0, Width + 34, 0, TargetHeight + 28)})
             end
 
             function KeybindList:SetVisibility(Bool)
@@ -6010,6 +6016,7 @@ local Library do
                 Window.IsOpen = Bool
 
                 Library.MenuOpen = Bool
+                if Bool and Library.KeyList then Library.KeyList:UpdateSize() end
                 if Library.PlayerListObj then Library.PlayerListObj:Apply() end
                 if Library.LuaObj then Library.LuaObj:Apply() end
                 if Library.PreviewObj then Library.PreviewObj:Apply() end
@@ -8348,11 +8355,17 @@ local Library do
 
         do
             local LOCK_Z = 60
-            local LOCK_TRANSPARENCY = 0.6
+            local LOCK_TRANSPARENCY = 1
 
             local Refresh
 
-            -- pone el texto en gris cuando el elemento esta bloqueado y lo restaura al desbloquear
+            -- pone en gris los textos y los controles (slider, dropdown, etc) cuando el elemento esta bloqueado
+            -- y lo restaura al desbloquear. El fondo de la seccion no se toca.
+            local DimColor = function(Color)
+                local H, S, V = Color:ToHSV()
+                return Color3.fromHSV(H, S * 0.1, V):Lerp(Library.Theme["Inline"], 0.4)
+            end
+
             local DimText = function(State, Locked)
                 local Skip = { }
                 for _, Overlay in State.Overlays do
@@ -8360,24 +8373,57 @@ local Library do
                 end
 
                 local Info = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-                local Dim = Library.Theme["Inactive Text"]:Lerp(Library.Theme["Background"], 0.25)
+                local DimTextColor = Library.Theme["Inactive Text"]:Lerp(Library.Theme["Background"], 0.25)
 
                 for _, Root in State.Roots do
                     local List = Root:GetDescendants()
                     TableInsert(List, Root)
 
                     for _, Object in List do
-                        if not Skip[Object] and (Object:IsA("TextLabel") or Object:IsA("TextButton") or Object:IsA("TextBox")) then
-                            if Locked then
-                                if State.Saved[Object] == nil then
-                                    State.Saved[Object] = Object.TextColor3
+                        if Skip[Object] then
+                            continue
+                        end
+
+                        if Locked then
+                            local Saved = State.Saved[Object]
+                            if Saved == nil then
+                                Saved = { }
+                                State.Saved[Object] = Saved
+                            end
+
+                            local Goal = { }
+
+                            if Object:IsA("TextLabel") or Object:IsA("TextButton") or Object:IsA("TextBox") then
+                                if Saved.TextColor3 == nil then
+                                    Saved.TextColor3 = Object.TextColor3
                                 end
-                                TweenService:Create(Object, Info, {TextColor3 = Dim}):Play()
-                            else
-                                local Old = State.Saved[Object]
-                                if Old ~= nil then
-                                    State.Saved[Object] = nil
-                                    TweenService:Create(Object, Info, {TextColor3 = Old}):Play()
+                                Goal.TextColor3 = DimTextColor
+                            end
+
+                            -- solo fondos que se ven (los transparentes son contenedores / el fondo de la seccion)
+                            if Object:IsA("GuiObject") and Object.BackgroundTransparency < 0.95 then
+                                if Saved.BackgroundColor3 == nil then
+                                    Saved.BackgroundColor3 = Object.BackgroundColor3
+                                end
+                                Goal.BackgroundColor3 = DimColor(Saved.BackgroundColor3)
+                            end
+
+                            if Object:IsA("ImageLabel") or Object:IsA("ImageButton") then
+                                if Saved.ImageColor3 == nil then
+                                    Saved.ImageColor3 = Object.ImageColor3
+                                end
+                                Goal.ImageColor3 = DimColor(Saved.ImageColor3)
+                            end
+
+                            if next(Goal) then
+                                TweenService:Create(Object, Info, Goal):Play()
+                            end
+                        else
+                            local Saved = State.Saved[Object]
+                            if Saved ~= nil then
+                                State.Saved[Object] = nil
+                                if next(Saved) then
+                                    TweenService:Create(Object, Info, Saved):Play()
                                 end
                             end
                         end
