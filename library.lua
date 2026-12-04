@@ -68,7 +68,9 @@ local Library do
 
         FadeSpeed = 0.4,
 
-        GlowTransparency = 0.8,
+        GlowTransparency = 0.85,
+
+        SectionHeader = 22,
 
         DropdownIcon = { "+", "-" },
 
@@ -925,7 +927,7 @@ local Library do
             ["Pixel Arial"] = "https://github.com/smi9/UnnamedCheats/raw/refs/heads/main/PixelArial.TTF",
             ["Arial"] = "https://raw.githubusercontent.com/smi9/UnnamedCheats/refs/heads/main/Arial.ttf"
         }
-        Library.UIFontNames = { "Monocraft", "Proggy Clean", "Smallest Pixel-7", "Pixel Arial", "Arial" }
+        Library.UIFontNames = { "Monocraft" }
         -- fuentes cuyo archivo se descarga codificado en base64 (hay que decodificarlo antes de guardarlo como .ttf)
         Library.UIFontBase64 = { ["Monocraft"] = true }
         -- ajuste de tamaño de texto por fuente (si Monocraft se ve grande/chico, cambia este numero: -1, 0, 1...)
@@ -1024,16 +1026,18 @@ local Library do
             local Old = Library.MenuFont
 
             local Delta = (Library.UIFontSizeDelta[Name] or 0) - (Library.UIFontSizeDelta[Library.UIFontName] or 0)
+            local OldTitle = Library.TitleFont
             Library.UIFontName = Name
+            Library.TitleFont = New
             Library.MenuFont = New
             Library.SubFont = New
             Library.Font = New
 
-            if Library.Holder and Old and Old.Family ~= New.Family then
+            if Library.Holder and Old and (Old.Family ~= New.Family or (OldTitle and OldTitle.Family ~= New.Family)) then
                 for _, Object in Library.Holder.Instance:GetDescendants() do
                     if Object:IsA("TextLabel") or Object:IsA("TextButton") or Object:IsA("TextBox") then
                         local Face = Object.FontFace
-                        if Face.Family == Old.Family then
+                        if Face.Family == Old.Family or (OldTitle and Face.Family == OldTitle.Family) then
                             Object.FontFace = New
                             Object.TextSize = Object.TextSize + Delta
                         end
@@ -2607,7 +2611,7 @@ local Library do
                 Items["KeyButton"] = Instances:Create("TextButton", {
                     Parent = Data.Parent.Instance,
                     Name = "\0",
-                    FontFace = Library:GetUIFont("Smallest Pixel-7") or Library.MenuFont,
+                    FontFace = Library.MenuFont,
                     TextColor3 = Library.Theme["Inactive Text"],
                     BorderColor3 = FromRGB(0, 0, 0),
                     Text = "[NONE]",
@@ -3986,7 +3990,7 @@ local Library do
 
                 local List = ListItems["List"].Instance
                 local Other = ElementsHolder.AbsoluteSize.Y - List.AbsoluteSize.Y
-                local ListH = math.max(80, ContentH - 34 - Other)
+                local ListH = math.max(80, ContentH - 34 - (Library.SectionHeader - 6) - Other)
 
                 if math.abs(List.Size.Y.Offset - ListH) > 0.5 then
                     List.Size = UDim2New(1, 0, 0, ListH)
@@ -4493,7 +4497,7 @@ local Library do
 
                 local ElementsHolder = Section.Items["ElementsHolder"].Instance
                 local FitSection = function()
-                    local Height = ElementsHolder.AbsoluteSize.Y + 34
+                    local Height = ElementsHolder.AbsoluteSize.Y + 34 + (Library.SectionHeader - 6)
                     Section.Items["Outline"].Instance.Size = UDim2New(1, 0, 0, Height)
                     Items["Holder"].Instance.Size = UDim2New(1, 0, 0, Height + 2)
                 end
@@ -4915,7 +4919,7 @@ local Library do
 
                 local ElementsHolder = Section.Items["ElementsHolder"].Instance
                 local FitSection = function()
-                    local Height = ElementsHolder.AbsoluteSize.Y + 34
+                    local Height = ElementsHolder.AbsoluteSize.Y + 34 + (Library.SectionHeader - 6)
                     Section.Items["Outline"].Instance.Size = UDim2New(1, 0, 0, Height)
                     Items["Holder"].Instance.Size = UDim2New(1, 0, 0, Height + 2)
                 end
@@ -6267,8 +6271,48 @@ local Library do
                     BackgroundColor3 = FromRGB(255, 255, 255)
                 })
 
+                Items["Header"] = Instances:Create("Frame", {
+                    Parent = Items["Background"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    BackgroundTransparency = 1,
+                    Size = UDim2New(1, 0, 0, Library.SectionHeader),
+                    BorderSizePixel = 0,
+                    ClipsDescendants = true,
+                    ZIndex = 2,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+
+                Items["Liner"] = Instances:Create("Frame", {
+                    Parent = Items["Header"].Instance,
+                    Name = "\0",
+                    AnchorPoint = Vector2New(0, 0),
+                    Position = UDim2New(0, 0, 0, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(1, 0, 0, 2),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = Library.Theme["Accent"]
+                })  Items["Liner"]:AddToTheme({BackgroundColor3 = "Accent"})
+
+                Instances:Create("ImageLabel", {
+                    Parent = Items["Liner"].Instance,
+                    Name = "\0",
+                    ImageColor3 = Library.Theme["Glow"],
+                    ScaleType = Enum.ScaleType.Slice,
+                    ImageTransparency = Library.GlowTransparency,
+                    Size = UDim2New(1, 25, 1, 25),
+                    AnchorPoint = Vector2New(0.5, 0.5),
+                    Image = "http://www.roblox.com/asset/?id=18245826428",
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0.5, 0, 0.5, 0),
+                    BorderSizePixel = 0,
+                    SliceCenter = Rect.new(Vector2.new(21, 21), Vector2.new(79, 79)),
+                    Theme = {ImageColor3 = "Glow"}
+                })
+
                 Items["Text"] = Instances:Create("TextLabel", {
-                    Parent = Items["Outline"].Instance,
+                    Parent = Items["Header"].Instance,
                     Name = "\0",
                     FontFace = Library.MenuFont,
                     TextColor3 = Library.Theme["Text"],
@@ -6276,20 +6320,34 @@ local Library do
                     Text = Section.Name,
                     ZIndex = 3,
                     TextXAlignment = Enum.TextXAlignment.Left,
-                    Position = UDim2New(0, 9, 0, -2),
-                    Size = UDim2New(0, 0, 0, 1),
+                    AnchorPoint = Vector2New(0, 0.5),
+                    Position = UDim2New(0, 0, 0.5, 1),
+                    Size = UDim2New(1, 0, 1, -2),
                     BorderSizePixel = 0,
-                    AutomaticSize = Enum.AutomaticSize.X,
                     TextSize = 11,
-                    BackgroundColor3 = Library.Theme["Background"],
-                    Theme = {TextColor3 = "Text", BackgroundColor3 = "Background"}
+                    BackgroundTransparency = 1,
+                    BackgroundColor3 = FromRGB(255, 255, 255),
+                    Theme = {TextColor3 = "Text"}
                 })
 
                 Instances:Create("UIPadding", {
                     Parent = Items["Text"].Instance,
                     Name = "\0",
-                    PaddingRight = UDimNew(0, 4),
-                    PaddingLeft = UDimNew(0, 4)
+                    PaddingRight = UDimNew(0, 10),
+                    PaddingLeft = UDimNew(0, 10)
+                })
+
+                Instances:Create("Frame", {
+                    Parent = Items["Header"].Instance,
+                    Name = "\0",
+                    AnchorPoint = Vector2New(0, 1),
+                    Position = UDim2New(0, 0, 1, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(1, 0, 0, 1),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = Library.Theme["Outline"],
+                    Theme = {BackgroundColor3 = "Outline"}
                 })
 
                 Items["Elements"] = Instances:Create("ScrollingFrame", {
@@ -6304,8 +6362,8 @@ local Library do
                     MidImage = "rbxassetid://81680855285439",
                     BorderColor3 = FromRGB(0, 0, 0),
                     ScrollBarThickness = 2,
-                    Size = UDim2New(1, -2, 1, -8),
-                    Position = UDim2New(0, 0, 0, 6),
+                    Size = UDim2New(1, -2, 1, -(Library.SectionHeader + 2)),
+                    Position = UDim2New(0, 0, 0, Library.SectionHeader),
                     TopImage = "rbxassetid://81680855285439",
                     BottomImage = "rbxassetid://81680855285439",
                     BackgroundTransparency = 1,
@@ -8472,26 +8530,6 @@ local Library do
                     end
                 })
 
-                ThemingSection:Slider({
-                    Name = "Glow transparency",
-                    Flag = "GlowTransparency",
-                    Default = Library.GlowTransparency,
-                    Min = 0,
-                    Max = 1,
-                    Decimals = 0.01,
-                    Callback = function(Value)
-                        Library.GlowTransparency = Value
-
-                        for Index, Holder in {Library.Holder.Instance, Library.UnusedHolder.Instance} do
-                            for _, Object in Holder:GetDescendants() do
-                                if Object:IsA("ImageLabel") and StringFind(Object.Image, "18245826428", 1, true) then
-                                    Object.ImageTransparency = Value
-                                end
-                            end
-                        end
-                    end
-                })
-
                 for Index, Name in {"Border", "Outline", "Background", "Inline", "Text", "Inactive Text", "Element", "Element 2", "Hovered Element"} do
                     ColorsSection:Label(Name):Colorpicker({
                         Flag = Name .. "Theming",
@@ -9303,7 +9341,7 @@ local Library do
 
                 local Wrap = EditorWrap.Instance
                 local Other = ElementsHolder.AbsoluteSize.Y - Wrap.AbsoluteSize.Y
-                local WrapH = math.max(80, ContentH - 34 - Other)
+                local WrapH = math.max(80, ContentH - 34 - (Library.SectionHeader - 6) - Other)
 
                 if math.abs(Wrap.Size.Y.Offset - WrapH) > 0.5 then
                     Wrap.Size = UDim2New(1, 0, 0, WrapH)
