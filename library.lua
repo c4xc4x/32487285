@@ -366,9 +366,10 @@ local Library do
                 NewItem.Instance[Property] = Value
             end
 
-            if Library.UIFontName == "Zekton" and Library.MenuFont and NewItem.Properties.FontFace
+            local SizeDelta = Library.UIFontSizeDelta and Library.UIFontSizeDelta[Library.UIFontName] or 0
+            if SizeDelta ~= 0 and Library.MenuFont and NewItem.Properties.FontFace
                 and NewItem.Properties.FontFace.Family == Library.MenuFont.Family and NewItem.Instance.TextSize then
-                NewItem.Instance.TextSize = NewItem.Instance.TextSize + 1
+                NewItem.Instance.TextSize = NewItem.Instance.TextSize + SizeDelta
             end
 
             if NewItem.Properties.Theme then
@@ -919,14 +920,55 @@ local Library do
         Library.TitleFont = Tahoma
 
         Library.UIFontUrls = {
-            ["Zekton"] = "https://github.com/LuckyHub1/LuckyHub/raw/refs/heads/main/zekton_rg.ttf",
+            ["Monocraft"] = "https://raw.githubusercontent.com/smi9/UnnamedCheats/refs/heads/main/Monocraft",
             ["Smallest Pixel-7"] = "https://github.com/i77lhm/storage/raw/refs/heads/main/fonts/smallest_pixel-7.ttf",
             ["Pixel Arial"] = "https://github.com/smi9/UnnamedCheats/raw/refs/heads/main/PixelArial.TTF",
             ["Arial"] = "https://raw.githubusercontent.com/smi9/UnnamedCheats/refs/heads/main/Arial.ttf"
         }
-        Library.UIFontNames = { "Zekton", "Proggy Clean", "Smallest Pixel-7", "Pixel Arial", "Arial" }
+        Library.UIFontNames = { "Monocraft", "Proggy Clean", "Smallest Pixel-7", "Pixel Arial", "Arial" }
+        -- fuentes cuyo archivo se descarga codificado en base64 (hay que decodificarlo antes de guardarlo como .ttf)
+        Library.UIFontBase64 = { ["Monocraft"] = true }
+        -- ajuste de tamaño de texto por fuente (si Monocraft se ve grande/chico, cambia este numero: -1, 0, 1...)
+        Library.UIFontSizeDelta = { ["Monocraft"] = 0 }
         Library.UIFontCache = { ["Proggy Clean"] = ProggyClean }
         Library.UIFontName = "Proggy Clean"
+
+        local Base64Decode = function(Data)
+            -- 1) intentar el decoder nativo del executor
+            local Native = (crypt and crypt.base64decode) or (crypt and crypt.base64 and crypt.base64.decode)
+                or base64decode or base64_decode or (base64 and base64.decode)
+            if Native then
+                local Ok, Out = pcall(Native, Data)
+                if Ok and type(Out) == "string" and #Out > 1000 then
+                    return Out
+                end
+            end
+
+            -- 2) fallback en Luau puro
+            Data = Data:gsub("[^%w%+/=]", "")
+            local Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+            local Lookup = { }
+            for Index = 1, 64 do
+                Lookup[Alphabet:byte(Index)] = Index - 1
+            end
+
+            local Length = #Data
+            local Padding = 0
+            if Data:sub(-2) == "==" then Padding = 2 elseif Data:sub(-1) == "=" then Padding = 1 end
+
+            local Out = buffer.create((Length // 4) * 3)
+            local Cursor = 0
+            for Index = 1, Length, 4 do
+                local A, B, C, D = Data:byte(Index, Index + 3)
+                local N = (Lookup[A] or 0) * 262144 + (Lookup[B] or 0) * 4096 + (Lookup[C] or 0) * 64 + (Lookup[D] or 0)
+                buffer.writeu8(Out, Cursor, N // 65536)
+                buffer.writeu8(Out, Cursor + 1, (N // 256) % 256)
+                buffer.writeu8(Out, Cursor + 2, N % 256)
+                Cursor += 3
+            end
+
+            return buffer.readstring(Out, 0, Cursor - Padding)
+        end
 
         Library.GetUIFont = function(self, Name)
             if Library.UIFontCache[Name] then
@@ -950,7 +992,11 @@ local Library do
                 end
 
                 if not Valid then
-                    writefile(TtfPath, game:HttpGet(Url))
+                    local Raw = game:HttpGet(Url)
+                    if Library.UIFontBase64[Name] then
+                        Raw = Base64Decode(Raw)
+                    end
+                    writefile(TtfPath, Raw)
                 end
 
                 writefile(CfgPath, HttpService:JSONEncode({
@@ -977,7 +1023,7 @@ local Library do
 
             local Old = Library.MenuFont
 
-            local Delta = (Name == "Zekton" and 1 or 0) - (Library.UIFontName == "Zekton" and 1 or 0)
+            local Delta = (Library.UIFontSizeDelta[Name] or 0) - (Library.UIFontSizeDelta[Library.UIFontName] or 0)
             Library.UIFontName = Name
             Library.MenuFont = New
             Library.SubFont = New
@@ -998,11 +1044,11 @@ local Library do
             return true
         end
 
-        if not Library:SetUIFont("Zekton") then
+        if not Library:SetUIFont("Monocraft") then
             task.spawn(function()
                 for Attempt = 1, 20 do
                     task.wait(3)
-                    if Library:SetUIFont("Zekton") then
+                    if Library:SetUIFont("Monocraft") then
                         break
                     end
                 end
@@ -5641,9 +5687,9 @@ local Library do
                     Parent = Items["Top"].Instance,
                     Name = "\0",
                     AnchorPoint = Vector2New(0, 0),
-                    Position = UDim2New(0, 0, 0, 0),
+                    Position = UDim2New(0, 4, 0, 4),
                     BorderColor3 = FromRGB(0, 0, 0),
-                    Size = UDim2New(1, 0, 0, 2),
+                    Size = UDim2New(1, -8, 0, 2),
                     ZIndex = 2,
                     BorderSizePixel = 0,
                     BackgroundColor3 = Library.Theme["Accent"],
