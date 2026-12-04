@@ -2701,7 +2701,15 @@ local Library do
             local Modes = { }
 
             local Update = function()
-                KeyListItem:SetText(Data.Name, Keybind.Mode)
+                if not KeyListItem and Library.KeyList then
+                    KeyListItem = Library.KeyList:Add("", "")
+                end
+
+                if not KeyListItem then
+                    return
+                end
+
+                KeyListItem:SetText(Data.Name, Keybind.Mode, Keybind.Value)
                 KeyListItem:Set(Keybind.Toggled)
             end
 
@@ -3295,6 +3303,8 @@ local Library do
             Library.KeyList = KeybindList
 
             local Enabled = true
+            local Style = "Normal"
+            KeybindList.Style = Style
 
             local Items = { } do
                 Items["KeybindsList"] = Instances:Create("Frame", {
@@ -3409,8 +3419,45 @@ local Library do
                 })
             end
 
+            -- estilo "Widget": textos sueltos en el centro de la pantalla, un poco mas abajo
+            Items["Widget"] = Instances:Create("Frame", {
+                Parent = Library.Holder.Instance,
+                Name = "\0",
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                AnchorPoint = Vector2New(0.5, 0),
+                Position = UDim2New(0.5, 0, 0.5, 70),
+                Size = UDim2New(0, 420, 0, 0),
+                AutomaticSize = Enum.AutomaticSize.Y,
+                Visible = false,
+                ZIndex = 300
+            })
+
+            Instances:Create("UIListLayout", {
+                Parent = Items["Widget"].Instance,
+                Name = "\0",
+                Padding = UDimNew(0, 2),
+                HorizontalAlignment = Enum.HorizontalAlignment.Center,
+                SortOrder = Enum.SortOrder.LayoutOrder
+            })
+
             Library:RaiseZ(Items["KeybindsList"], 50)
             Items["KeybindsList"]:MakeDraggable()
+
+            local WidgetIn = TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+            local WidgetPopIn = TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+            local WidgetOut = TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+            local WidgetPopOut = TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+
+            local FormatKeyText = function(Name, Mode, Key)
+                Key = tostring(Key or "")
+
+                if Key ~= "" and Key ~= "None" and Key ~= "[None]" then
+                    return tostring(Name) .. " " .. Key .. " - " .. tostring(Mode)
+                end
+
+                return tostring(Name) .. " - " .. tostring(Mode)
+            end
 
             local Play = function(Object, Goal)
                 TweenService:Create(Object, KeybindTweenInfo, Goal):Play()
@@ -3451,11 +3498,18 @@ local Library do
                 Play(Items["Inline"].Instance, {Size = UDim2New(0, Width + 14, 0, TargetHeight)})
                 Play(Items["KeybindsList"].Instance, {Size = UDim2New(0, Width + 34, 0, TargetHeight + 28)})
 
-                Items["KeybindsList"].Instance.Visible = Enabled
+                Items["KeybindsList"].Instance.Visible = Enabled and Style == "Normal"
+                Items["Widget"].Instance.Visible = Enabled and Style == "Widget"
             end
 
             function KeybindList:SetVisibility(Bool)
                 Enabled = Bool
+                KeybindList:UpdateSize()
+            end
+
+            function KeybindList:SetStyle(Name)
+                Style = (Name == "Widget" or Name == "Text") and "Widget" or "Normal"
+                KeybindList.Style = Style
                 KeybindList:UpdateSize()
             end
 
@@ -3467,8 +3521,18 @@ local Library do
                     List.Parent = Library.Holder.Instance
                 end
 
-                if List.Visible ~= Enabled then
-                    List.Visible = Enabled
+                local Widget = Items["Widget"].Instance
+
+                if Widget.Parent ~= Library.Holder.Instance then
+                    Widget.Parent = Library.Holder.Instance
+                end
+
+                if List.Visible ~= (Enabled and Style == "Normal") then
+                    List.Visible = Enabled and Style == "Normal"
+                end
+
+                if Widget.Visible ~= (Enabled and Style == "Widget") then
+                    Widget.Visible = Enabled and Style == "Widget"
                 end
             end)
 
@@ -3480,7 +3544,7 @@ local Library do
                     FontFace = Library.MenuFont,
                     TextColor3 = Library.Theme["Text"],
                     BorderColor3 = FromRGB(0, 0, 0),
-                    Text = Name .. " - " .. Mode,
+                    Text = FormatKeyText(Name, Mode, ""),
                     TextSize = 12,
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
@@ -3493,6 +3557,45 @@ local Library do
                     BackgroundColor3 = FromRGB(255, 255, 255)
                 })
 
+                -- fila del estilo Widget (wrapper para que el layout no pelee con las animaciones)
+                local WidgetRow = Instances:Create("Frame", {
+                    Parent = Items["Widget"].Instance,
+                    Name = "\0",
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    Size = UDim2New(1, 0, 0, 18),
+                    Visible = false,
+                    ZIndex = 300
+                })
+
+                local WidgetText = Instances:Create("TextLabel", {
+                    Theme = {TextColor3 = "Text"},
+                    Parent = WidgetRow.Instance,
+                    Name = "\0",
+                    FontFace = Library.MenuFont,
+                    TextColor3 = Library.Theme["Text"],
+                    TextStrokeColor3 = FromRGB(0, 0, 0),
+                    TextStrokeTransparency = 1,
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = FormatKeyText(Name, Mode, ""),
+                    TextSize = 14,
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    Size = UDim2New(1, 0, 1, 0),
+                    Position = UDim2New(0, 0, 0, 14),
+                    TextTransparency = 1,
+                    TextXAlignment = Enum.TextXAlignment.Center,
+                    TextYAlignment = Enum.TextYAlignment.Center,
+                    ZIndex = 301,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+
+                local WidgetScale = Instances:Create("UIScale", {
+                    Parent = WidgetText.Instance,
+                    Name = "\0",
+                    Scale = 0.8
+                })
+
                 local NewKey = {
                     Object = NewKeyText,
                     Showing = false
@@ -3500,8 +3603,11 @@ local Library do
 
                 TableInsert(KeybindList.Keys, NewKey)
 
-                function NewKey:SetText(NewName, NewMode)
-                    NewKeyText.Instance.Text = tostring(NewName) .. " - " .. tostring(NewMode)
+                function NewKey:SetText(NewName, NewMode, NewKeyName)
+                    local Formatted = FormatKeyText(NewName, NewMode, NewKeyName)
+
+                    NewKeyText.Instance.Text = Formatted
+                    WidgetText.Instance.Text = Formatted
 
                     if NewKey.Showing then
                         task.defer(function()
@@ -3524,6 +3630,20 @@ local Library do
                         NewKeyText.Instance.Position = UDim2New(0, 0, 0, NewKeyText.Instance.Position.Y.Offset)
                         NewKeyText.Instance.TextTransparency = 1
 
+                        -- widget: fade in desde abajo + pop in
+                        WidgetRow.Instance.Visible = true
+                        WidgetText.Instance.Position = UDim2New(0, 0, 0, 14)
+                        WidgetText.Instance.TextTransparency = 1
+                        WidgetText.Instance.TextStrokeTransparency = 1
+                        WidgetScale.Instance.Scale = 0.8
+
+                        TweenService:Create(WidgetText.Instance, WidgetIn, {
+                            Position = UDim2New(0, 0, 0, 0),
+                            TextTransparency = 0,
+                            TextStrokeTransparency = 0.6
+                        }):Play()
+                        TweenService:Create(WidgetScale.Instance, WidgetPopIn, {Scale = 1}):Play()
+
                         KeybindList:UpdateSize()
                     else
                         Play(NewKeyText.Instance, {
@@ -3531,11 +3651,25 @@ local Library do
                             TextTransparency = 1
                         })
 
+                        -- widget: fade out hacia abajo + pop out
+                        TweenService:Create(WidgetText.Instance, WidgetOut, {
+                            Position = UDim2New(0, 0, 0, 14),
+                            TextTransparency = 1,
+                            TextStrokeTransparency = 1
+                        }):Play()
+                        TweenService:Create(WidgetScale.Instance, WidgetPopOut, {Scale = 0.8}):Play()
+
                         KeybindList:UpdateSize()
 
                         task.delay(KeybindTweenInfo.Time, function()
                             if not NewKey.Showing then
                                 NewKeyText.Instance.Visible = false
+                            end
+                        end)
+
+                        task.delay(WidgetOut.Time + 0.05, function()
+                            if not NewKey.Showing then
+                                WidgetRow.Instance.Visible = false
                             end
                         end)
                     end
@@ -8186,9 +8320,42 @@ local Library do
 
         do
             local LOCK_Z = 60
-            local LOCK_TRANSPARENCY = 0.5
+            local LOCK_TRANSPARENCY = 0.6
 
             local Refresh
+
+            -- pone el texto en gris cuando el elemento esta bloqueado y lo restaura al desbloquear
+            local DimText = function(State, Locked)
+                local Skip = { }
+                for _, Overlay in State.Overlays do
+                    Skip[Overlay.Instance] = true
+                end
+
+                local Info = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                local Dim = Library.Theme["Inactive Text"]:Lerp(Library.Theme["Background"], 0.25)
+
+                for _, Root in State.Roots do
+                    local List = Root:GetDescendants()
+                    TableInsert(List, Root)
+
+                    for _, Object in List do
+                        if not Skip[Object] and (Object:IsA("TextLabel") or Object:IsA("TextButton") or Object:IsA("TextBox")) then
+                            if Locked then
+                                if State.Saved[Object] == nil then
+                                    State.Saved[Object] = Object.TextColor3
+                                end
+                                TweenService:Create(Object, Info, {TextColor3 = Dim}):Play()
+                            else
+                                local Old = State.Saved[Object]
+                                if Old ~= nil then
+                                    State.Saved[Object] = nil
+                                    TweenService:Create(Object, Info, {TextColor3 = Old}):Play()
+                                end
+                            end
+                        end
+                    end
+                end
+            end
 
             local IsActive = function(Parent)
                 local State = Parent.DependencyState
@@ -8226,6 +8393,7 @@ local Library do
                     for _, Overlay in State.Overlays do
                         Overlay.Instance.Visible = Locked
                     end
+                    DimText(State, Locked)
                 end
 
                 if Element.OnChanged then
@@ -8254,7 +8422,7 @@ local Library do
             end
 
             local Register = function(Element, Roots, IsToggle)
-                local State = { Locked = false, Forced = false, Parents = { }, Children = { }, Overlays = { } }
+                local State = { Locked = false, Forced = false, Parents = { }, Children = { }, Overlays = { }, Roots = Roots, Saved = { } }
                 Element.DependencyState = State
 
                 for _, Root in Roots do
@@ -8386,6 +8554,13 @@ local Library do
 
                 MenuSection:Toggle({Name = "Keybind List", Flag = "Keybind List", Default = true, Callback = function(Value)
                     KeybindList:SetVisibility(Value)
+                end})
+
+                MenuSection:Dropdown({Name = "Keybind List Style", Flag = "Keybind List Style", Items = {"Normal", "Widget"}, Default = "Normal", Callback = function(Value)
+                    if type(Value) == "table" then
+                        Value = Value[1]
+                    end
+                    KeybindList:SetStyle(Value)
                 end})
 
                 MenuSection:Toggle({Name = "Watermark", Flag = "Watermark", Default = true, Callback = function(Value)
