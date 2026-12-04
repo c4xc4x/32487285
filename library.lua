@@ -3421,7 +3421,7 @@ local Library do
                     Items["KeybindsList"].Instance.Parent = Library.Holder.Instance
                 end
 
-                local Width = 0
+                local Width = 50
                 local Y = 6
                 local Count = 0
 
@@ -3451,13 +3451,26 @@ local Library do
                 Play(Items["Inline"].Instance, {Size = UDim2New(0, Width + 14, 0, TargetHeight)})
                 Play(Items["KeybindsList"].Instance, {Size = UDim2New(0, Width + 34, 0, TargetHeight + 28)})
 
-                Items["KeybindsList"].Instance.Visible = Enabled and Count > 0
+                Items["KeybindsList"].Instance.Visible = Enabled
             end
 
             function KeybindList:SetVisibility(Bool)
                 Enabled = Bool
                 KeybindList:UpdateSize()
             end
+
+            -- nunca desaparece (con la UI abierta o cerrada) salvo que el toggle este apagado
+            Library:Connect(RunService.Heartbeat, function()
+                local List = Items["KeybindsList"].Instance
+
+                if List.Parent ~= Library.Holder.Instance then
+                    List.Parent = Library.Holder.Instance
+                end
+
+                if List.Visible ~= Enabled then
+                    List.Visible = Enabled
+                end
+            end)
 
             function KeybindList:Add(Name, Mode)
                 local NewKeyText = Instances:Create("TextLabel", {
@@ -6337,7 +6350,7 @@ local Library do
                     BorderColor3 = FromRGB(0, 0, 0),
                     SelectionGroup = true,
                     BackgroundTransparency = 1,
-                    Position = UDim2New(0, 14, 0, 4),
+                    Position = UDim2New(0, 14, 0, 5),
                     Size = UDim2New(1, -26, 0, 0),
                     BorderSizePixel = 0,
                     AutomaticSize = Enum.AutomaticSize.Y,
