@@ -927,7 +927,7 @@ local Library do
             ["Pixel Arial"] = "https://github.com/smi9/UnnamedCheats/raw/refs/heads/main/PixelArial.TTF",
             ["Arial"] = "https://raw.githubusercontent.com/smi9/UnnamedCheats/refs/heads/main/Arial.ttf"
         }
-        Library.UIFontNames = { "Monocraft" }
+        Library.UIFontNames = { "Monocraft", "Proggy Clean", "Smallest Pixel-7", "Pixel Arial", "Arial" }
         -- fuentes cuyo archivo se descarga codificado en base64 (hay que decodificarlo antes de guardarlo como .ttf)
         Library.UIFontBase64 = { ["Monocraft"] = true }
         -- ajuste de tamaño de texto por fuente (si Monocraft se ve grande/chico, cambia este numero: -1, 0, 1...)
@@ -1026,18 +1026,16 @@ local Library do
             local Old = Library.MenuFont
 
             local Delta = (Library.UIFontSizeDelta[Name] or 0) - (Library.UIFontSizeDelta[Library.UIFontName] or 0)
-            local OldTitle = Library.TitleFont
             Library.UIFontName = Name
-            Library.TitleFont = New
             Library.MenuFont = New
             Library.SubFont = New
             Library.Font = New
 
-            if Library.Holder and Old and (Old.Family ~= New.Family or (OldTitle and OldTitle.Family ~= New.Family)) then
+            if Library.Holder and Old and Old.Family ~= New.Family then
                 for _, Object in Library.Holder.Instance:GetDescendants() do
                     if Object:IsA("TextLabel") or Object:IsA("TextButton") or Object:IsA("TextBox") then
                         local Face = Object.FontFace
-                        if Face.Family == Old.Family or (OldTitle and Face.Family == OldTitle.Family) then
+                        if Face.Family == Old.Family then
                             Object.FontFace = New
                             Object.TextSize = Object.TextSize + Delta
                         end
@@ -2611,7 +2609,7 @@ local Library do
                 Items["KeyButton"] = Instances:Create("TextButton", {
                     Parent = Data.Parent.Instance,
                     Name = "\0",
-                    FontFace = Library.MenuFont,
+                    FontFace = Library:GetUIFont("Smallest Pixel-7") or Library.MenuFont,
                     TextColor3 = Library.Theme["Inactive Text"],
                     BorderColor3 = FromRGB(0, 0, 0),
                     Text = "[NONE]",
