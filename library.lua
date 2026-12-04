@@ -70,7 +70,7 @@ local Library do
 
         GlowTransparency = 0.85,
 
-        SectionHeader = 22,
+        SectionHeader = 19,
 
         DropdownIcon = { "+", "-" },
 
@@ -6337,7 +6337,7 @@ local Library do
                     BorderColor3 = FromRGB(0, 0, 0),
                     SelectionGroup = true,
                     BackgroundTransparency = 1,
-                    Position = UDim2New(0, 14, 0, 7),
+                    Position = UDim2New(0, 14, 0, 4),
                     Size = UDim2New(1, -26, 0, 0),
                     BorderSizePixel = 0,
                     AutomaticSize = Enum.AutomaticSize.Y,
