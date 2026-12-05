@@ -72,7 +72,7 @@ local Library do
 
         GlowTransparency = 0.85,
 
-        SectionHeader = 14,
+        SectionHeader = 8,
 
         DropdownIcon = { "+", "-" },
 
@@ -4103,14 +4103,117 @@ local Library do
             Preview.Font = Library.MenuFont
             Preview.TextSize = 12
 
+            -- limites en pantalla de lo que realmente se ve del personaje
+            function Preview:GetBounds(Target, Ignore)
+                local MinX, MinY, MaxX, MaxY = math.huge, math.huge, -math.huge, -math.huge
+
+                local Add = function(X, Y)
+                    MinX, MinY = math.min(MinX, X), math.min(MinY, Y)
+                    MaxX, MaxY = math.max(MaxX, X), math.max(MaxY, Y)
+                end
+
+                if Target:IsA("ViewportFrame") then
+                    -- proyecta las esquinas de cada parte con la camara del viewport
+                    local Camera = Target.CurrentCamera
+                    if Camera then
+                        local Origin, Size = Target.AbsolutePosition, Target.AbsoluteSize
+                        local Tan = math.tan(math.rad(Camera.FieldOfView) / 2)
+                        local Aspect = Size.X / math.max(Size.Y, 1)
+
+                        for _, Part in Target:GetDescendants() do
+                            if Part:IsA("BasePart") and Part.Transparency < 1 and Part.Name ~= "HumanoidRootPart" then
+                                local Half = Part.Size / 2
+                                for X = -1, 1, 2 do
+                                    for Y = -1, 1, 2 do
+                                        for Z = -1, 1, 2 do
+                                            local World = Part.CFrame:PointToWorldSpace(Vector3.new(Half.X * X, Half.Y * Y, Half.Z * Z))
+                                            local Point = Camera.CFrame:PointToObjectSpace(World)
+                                            local Depth = -Point.Z
+                                            if Depth > 0.05 then
+                                                local NdcX = Point.X / (Depth * Tan * Aspect)
+                                                local NdcY = Point.Y / (Depth * Tan)
+                                                Add(Origin.X + (NdcX + 1) / 2 * Size.X, Origin.Y + (1 - NdcY) / 2 * Size.Y)
+                                            end
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                else
+                    local Check = function(Object)
+                        if not Object:IsA("GuiObject") then
+                            return
+                        end
+                        if Ignore and (Object == Ignore or Object:IsDescendantOf(Ignore)) then
+                            return
+                        end
+
+                        local Current = Object
+                        while Current and Current ~= Target do
+                            if Current:IsA("GuiObject") and not Current.Visible then
+                                return
+                            end
+                            Current = Current.Parent
+                        end
+
+                        local Drawn = Object.BackgroundTransparency < 1
+                            or ((Object:IsA("ImageLabel") or Object:IsA("ImageButton")) and Object.ImageTransparency < 1)
+                            or Object:IsA("ViewportFrame")
+
+                        if Drawn then
+                            local Position, Size = Object.AbsolutePosition, Object.AbsoluteSize
+                            Add(Position.X, Position.Y)
+                            Add(Position.X + Size.X, Position.Y + Size.Y)
+                        end
+                    end
+
+                    -- un contenedor invisible no cuenta, solo sus hijos visibles
+                    Check(Target)
+                    for _, Object in Target:GetDescendants() do
+                        if Object:IsA("ViewportFrame") then
+                            local A, B, C, D = Preview:GetBounds(Object, Ignore)
+                            if A then
+                                Add(A, B)
+                                Add(C, D)
+                            end
+                        else
+                            Check(Object)
+                        end
+                    end
+                end
+
+                if MinX == math.huge then
+                    return nil
+                end
+                return MinX, MinY, MaxX, MaxY
+            end
+
             function Preview:FitBox(Box, Target, Pad)
-                Pad = Pad or 3
+                Pad = Pad or 1
                 local Canvas = Preview.Stage
-                local Position = Target.AbsolutePosition - Canvas.AbsolutePosition
-                local Size = Target.AbsoluteSize
+
+                local MinX, MinY, MaxX, MaxY = Preview:GetBounds(Target, Box)
+                if not MinX then
+                    local Position, Size = Target.AbsolutePosition, Target.AbsoluteSize
+                    MinX, MinY, MaxX, MaxY = Position.X, Position.Y, Position.X + Size.X, Position.Y + Size.Y
+                end
+
+                -- AbsolutePosition viene escalado si hay un UIScale, los offsets no
+                local Scale = Canvas.AbsoluteSize.X / math.max(Canvas.Size.X.Offset, 1)
+                if Scale <= 0 then
+                    return
+                end
+
+                local Origin = Canvas.AbsolutePosition
+                local Left = MathFloor((MinX - Origin.X) / Scale) - Pad
+                local Top = MathFloor((MinY - Origin.Y) / Scale) - Pad
+                local Right = math.ceil((MaxX - Origin.X) / Scale) + Pad
+                local Bottom = math.ceil((MaxY - Origin.Y) / Scale) + Pad
+
                 Box.AnchorPoint = Vector2New(0, 0)
-                Box.Position = UDim2FromOffset(MathFloor(Position.X - Pad), MathFloor(Position.Y - Pad))
-                Box.Size = UDim2FromOffset(MathFloor(Size.X + Pad * 2), MathFloor(Size.Y + Pad * 2))
+                Box.Position = UDim2FromOffset(Left, Top)
+                Box.Size = UDim2FromOffset(Right - Left, Bottom - Top)
             end
 
             Preview.Wanted = false
@@ -6597,7 +6700,7 @@ local Library do
                     BorderColor3 = FromRGB(0, 0, 0),
                     SelectionGroup = true,
                     BackgroundTransparency = 1,
-                    Position = UDim2New(0, 14, 0, 5),
+                    Position = UDim2New(0, 14, 0, 3),
                     Size = UDim2New(1, -26, 0, 0),
                     BorderSizePixel = 0,
                     AutomaticSize = Enum.AutomaticSize.Y,
