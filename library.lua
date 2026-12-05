@@ -4284,7 +4284,48 @@ local Library do
             Preview.Wanted = false
             Preview.Shown = false
 
+            -- mete el preview dentro del menu (en un tab) en vez de la ventana flotante
+            function Preview:Dock(Parent)
+                local Stage = Items["Stage"].Instance
+                local Canvas = Preview.Stage
+                Preview.Docked = true
+                Items["Panel"].Instance.Visible = false
+
+                Stage.Parent = Parent
+                Stage.Position = UDim2New(0, 0, 0, 0)
+                Stage.Size = UDim2New(1, 0, 1, 0)
+
+                local Scale = Instance.new("UIScale")
+                Scale.Parent = Canvas
+                local Fit = function()
+                    local Size, Base = Stage.AbsoluteSize, Canvas.Size
+                    local Current = math.max(Scale.Scale, 0.01)
+                    -- AbsoluteSize del Stage incluye la escala del menu, la quitamos con la del canvas
+                    local Outer = Canvas.AbsoluteSize.X / math.max(Base.X.Offset * Current, 1)
+                    if Outer <= 0 then Outer = 1 end
+                    local New = math.min(Size.X / Outer / Base.X.Offset, Size.Y / Outer / Base.Y.Offset)
+                    if New > 0 then
+                        Scale.Scale = New
+                    end
+                end
+                Library:Connect(Stage:GetPropertyChangedSignal("AbsoluteSize"), Fit)
+                task.defer(Fit)
+
+                -- el panel flotante subia el ZIndex; dentro del menu se baja para no tapar popups
+                task.delay(0.25, function()
+                    for _, Object in { Stage, table.unpack(Stage:GetDescendants()) } do
+                        if Object:IsA("GuiObject") then
+                            Object.ZIndex = Object.ZIndex - 48
+                        end
+                    end
+                end)
+            end
+
             function Preview:Apply()
+                if Preview.Docked then
+                    Items["Panel"].Instance.Visible = false
+                    return
+                end
                 local Show = Preview.Wanted and Library.MenuOpen ~= false
                 Items["Panel"].Instance.Visible = Show
                 if Show ~= Preview.Shown then
@@ -4448,9 +4489,42 @@ local Library do
                 end
             })
 
-            local NameLabel = Section:Label("Name: ??")
-            local DisplayLabel = Section:Label("Display Name: ??")
-            local IdLabel = Section:Label("User Id: ??")
+            -- info del jugador seleccionado con su icono al lado
+            local InfoRow = Instance.new("Frame")
+            InfoRow.BackgroundTransparency = 1
+            InfoRow.Size = UDim2New(1, 0, 0, 52)
+            InfoRow.Parent = ElementsHolder
+
+            local Avatar = Instance.new("ImageLabel")
+            Avatar.Size = UDim2FromOffset(50, 50)
+            Avatar.Position = UDim2FromOffset(1, 1)
+            Avatar.BackgroundColor3 = Library.Theme["Background"]
+            Avatar.BorderSizePixel = 0
+            Avatar.Image = Library.NoTargetImage or ""
+            Avatar.Parent = InfoRow
+
+            local AvatarStroke = Instance.new("UIStroke")
+            AvatarStroke.Color = Library.Theme["Outline"]
+            AvatarStroke.Parent = Avatar
+
+            local InfoText = function(Order, Text)
+                local Label = Instance.new("TextLabel")
+                Label.BackgroundTransparency = 1
+                Label.Position = UDim2FromOffset(60, (Order - 1) * 17)
+                Label.Size = UDim2New(1, -60, 0, 17)
+                Label.FontFace = Library.MenuFont
+                Label.TextSize = 12
+                Label.TextColor3 = Library.Theme["Text"]
+                Label.TextXAlignment = Enum.TextXAlignment.Left
+                Label.TextTruncate = Enum.TextTruncate.AtEnd
+                Label.Text = Text
+                Label.Parent = InfoRow
+                return { SetText = function(_, New) Label.Text = New end }
+            end
+
+            local NameLabel = InfoText(1, "Name: ??")
+            local DisplayLabel = InfoText(2, "Display Name: ??")
+            local IdLabel = InfoText(3, "User Id: ??")
 
             local Updating = false
             local PriorityDropdown
@@ -4532,6 +4606,8 @@ local Library do
                 NameLabel:SetText("Name: " .. (Plr and Plr.Name or "??"))
                 DisplayLabel:SetText("Display Name: " .. (Plr and Plr.DisplayName or "??"))
                 IdLabel:SetText("User Id: " .. (Plr and tostring(Plr.UserId) or "??"))
+
+                Avatar.Image = Plr and StringFormat("rbxthumb://type=AvatarHeadShot&id=%d&w=100&h=100", Plr.UserId) or (Library.NoTargetImage or "")
 
                 SetDropdown(Plr)
             end
@@ -8925,7 +9001,7 @@ local Library do
                     Library.SetFlags["Hotbar"] = Library.SetFlags["Inventory Viewer"]
                 end
 
-                if Library.PreviewObj then
+                if Library.PreviewObj and not Library.PreviewObj.Docked then
                     PanelsSection:Toggle({Name = "ESP Preview", Flag = "ESP Preview", Default = false, Callback = function(Value)
                         Library.PreviewObj:SetVisibility(Value)
                     end})
