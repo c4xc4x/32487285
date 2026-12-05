@@ -68,6 +68,8 @@ local Library do
 
         FadeSpeed = 0.4,
 
+        TextShiftObjects = setmetatable({ }, {__mode = "k"}),
+
         GlowTransparency = 0.85,
 
         SectionHeader = 14,
@@ -372,6 +374,21 @@ local Library do
             if SizeDelta ~= 0 and Library.MenuFont and NewItem.Properties.FontFace
                 and NewItem.Properties.FontFace.Family == Library.MenuFont.Family and NewItem.Instance.TextSize then
                 NewItem.Instance.TextSize = NewItem.Instance.TextSize + SizeDelta
+            end
+
+            -- textos con el "truco" de posicion (-2 px o 0.4167): su altura se corrige segun la fuente (ver UIFontTextShift)
+            if (Class == "TextLabel" or Class == "TextButton" or Class == "TextBox")
+                and NewItem.Properties.FontFace and NewItem.Properties.Position and Library.ApplyTextShift
+                and Library.MenuFont and NewItem.Properties.FontFace == Library.MenuFont then
+                local Pos = NewItem.Properties.Position
+                local Hack = Pos.Y.Offset == -2 and (Pos.Y.Scale == 0 or Pos.Y.Scale == 0.5)
+                local ScaleHack = Pos.Y.Offset == 0 and math.abs(Pos.Y.Scale - 0.4167) < 0.001
+
+                if Hack or ScaleHack then
+                    local Data = {Scale = Pos.Y.Scale, Offset = Pos.Y.Offset, ScaleHack = ScaleHack}
+                    Library.TextShiftObjects[NewItem.Instance] = Data
+                    Library:ApplyTextShift(NewItem.Instance, Data)
+                end
             end
 
             if NewItem.Properties.Theme then
@@ -940,6 +957,22 @@ local Library do
             ["Ubuntu"] = Font.fromEnum(Enum.Font.Ubuntu)
         }
         Library.UIFontName = "Proggy Clean"
+        -- pixeles que baja el texto de los elementos segun la fuente (Proggy Clean queda 2px mas arriba que el checkbox sin esto)
+        -- si otra fuente se ve alta/baja, agrega aqui su numero: ["Monocraft"] = 1, etc.
+        Library.UIFontTextShift = { ["Proggy Clean"] = 2 }
+
+        Library.ApplyTextShift = function(self, Object, Data)
+            local Shift = Library.UIFontTextShift[Library.UIFontName] or 0
+            local Position = Object.Position
+            local Scale, Offset = Data.Scale, Data.Offset + Shift
+
+            if Data.ScaleHack then
+                Scale = Shift > 0 and 0.5 or Data.Scale
+                Offset = Data.Offset
+            end
+
+            Object.Position = UDim2New(Position.X.Scale, Position.X.Offset, Scale, Offset)
+        end
 
         local Base64Decode = function(Data)
             -- 1) intentar el decoder nativo del executor
@@ -1054,6 +1087,12 @@ local Library do
                             end
                         end
                     end
+                end
+            end
+
+            for Object, Data in Library.TextShiftObjects do
+                if Object.Parent then
+                    Library:ApplyTextShift(Object, Data)
                 end
             end
 
@@ -3443,6 +3482,25 @@ local Library do
                     BorderSizePixel = 0,
                     BackgroundColor3 = FromRGB(255, 255, 255)
                 })
+
+                -- titulo fijo: la lista siempre se ve, aunque no haya keybinds activos
+                Items["Title"] = Instances:Create("TextLabel", {
+                    Theme = {TextColor3 = "Text"},
+                    Parent = Items["Content"].Instance,
+                    Name = "\0",
+                    FontFace = Library.MenuFont,
+                    TextColor3 = Library.Theme["Text"],
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "Keybinds",
+                    TextSize = 12,
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    Size = UDim2New(0, 0, 0, 14),
+                    Position = UDim2New(0, 8, 0, 6),
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    TextYAlignment = Enum.TextYAlignment.Center,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
             end
 
             -- estilo "Widget": textos sueltos en el centro de la pantalla, un poco mas abajo
@@ -3540,8 +3598,11 @@ local Library do
                     end)
                 end
 
-                local Width = 0
-                local Y = 6
+                local Title = Items["Title"].Instance
+                local Width = Title.TextBounds.X + 8
+                Title.Size = UDim2New(0, Title.TextBounds.X, 0, 14)
+
+                local Y = 24
                 local Count = 0
 
                 for Index, Value in KeybindList.Keys do
@@ -3550,7 +3611,7 @@ local Library do
                         local Row = Value.Object.Instance
 
                         Row.Visible = true
-                        Width = math.max(Width, Row.TextBounds.X)
+                        Width = math.max(Width, Row.TextBounds.X + 8)
 
                         Play(Row, {
                             Position = UDim2New(0, 8, 0, Y),
@@ -3571,11 +3632,7 @@ local Library do
                     end)
                 end
 
-                if Count == 0 then
-                    Width = 50
-                end
-
-                local TargetHeight = Count > 0 and math.max(25, Y + 5) or 25
+                local TargetHeight = Count > 0 and (Y + 5) or 30
 
                 Items["Content"].Instance.Size = UDim2New(0, Width, 0, TargetHeight)
 
@@ -6707,7 +6764,7 @@ local Library do
                 Items["EXAMPLAR_"] = Instances:Create("Frame", {
                     Parent = Items["Toggle"].Instance,
                     Name = "\0",
-                    Position = UDim2New(1, -8, 0, -2),
+                    Position = UDim2New(1, -8, 0.5, 0),
                     BorderColor3 = FromRGB(0, 0, 0),
                     BorderSizePixel = 0,
                     BackgroundColor3 = FromRGB(255, 255, 255)
@@ -6718,6 +6775,7 @@ local Library do
                     Name = "\0",
                     FillDirection = Enum.FillDirection.Horizontal,
                     HorizontalAlignment = Enum.HorizontalAlignment.Right,
+                    VerticalAlignment = Enum.VerticalAlignment.Center,
                     Padding = UDimNew(0, 5),
                     SortOrder = Enum.SortOrder.LayoutOrder
                 })
@@ -7762,7 +7820,7 @@ local Library do
                 Items["EXAMPLAR_"] = Instances:Create("Frame", {
                     Parent = Items["Label"].Instance,
                     Name = "\0",
-                    Position = UDim2New(1, -8, 0, -2),
+                    Position = UDim2New(1, -8, 0, -1),
                     BorderColor3 = FromRGB(0, 0, 0),
                     Size = UDim2New(0, 0, 1, 0),
                     BorderSizePixel = 0,
@@ -7772,7 +7830,7 @@ local Library do
                 Instances:Create("UIListLayout", {
                     Parent = Items["EXAMPLAR_"].Instance,
                     Name = "\0",
-                    VerticalAlignment = Enum.VerticalAlignment.Bottom,
+                    VerticalAlignment = Enum.VerticalAlignment.Center,
                     FillDirection = Enum.FillDirection.Horizontal,
                     HorizontalAlignment = Enum.HorizontalAlignment.Right,
                     Padding = UDimNew(0, 5),
