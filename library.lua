@@ -957,9 +957,9 @@ local Library do
             ["Ubuntu"] = Font.fromEnum(Enum.Font.Ubuntu)
         }
         Library.UIFontName = "Proggy Clean"
-        -- pixeles que baja el texto de los elementos segun la fuente (Proggy Clean queda 2px mas arriba que el checkbox sin esto)
+        -- pixeles que baja el texto de los elementos segun la fuente (Proggy Clean queda mas arriba que el checkbox sin esto)
         -- si otra fuente se ve alta/baja, agrega aqui su numero: ["Monocraft"] = 1, etc.
-        Library.UIFontTextShift = { ["Proggy Clean"] = 2 }
+        Library.UIFontTextShift = { ["Proggy Clean"] = 1 }
 
         Library.ApplyTextShift = function(self, Object, Data)
             local Shift = Library.UIFontTextShift[Library.UIFontName] or 0
@@ -3352,29 +3352,10 @@ local Library do
             local KeybindList = { Keys = { } }
             Library.KeyList = KeybindList
 
-            -- ScreenGui propio: la lista no depende del Holder del menu, asi que nunca se esconde al cerrar la UI
-            local KeyHolder = Library.KeyListHolder
-            if not KeyHolder or not KeyHolder.Instance or not KeyHolder.Instance.Parent then
-                KeyHolder = Instances:Create("ScreenGui", {
-                    Parent = gethui(),
-                    Name = "\0",
-                    ZIndexBehavior = Enum.ZIndexBehavior.Global,
-                    DisplayOrder = 2147483646,
-                    IgnoreGuiInset = true,
-                    ResetOnSpawn = false,
-                    Enabled = true
-                })
-                Library.KeyListHolder = KeyHolder
-            end
-
-            local Enabled = true
-            local Style = "Normal"
-            KeybindList.Style = Style
-
             local Items = { } do
                 Items["KeybindsList"] = Instances:Create("Frame", {
                     Theme = {BackgroundColor3 = "Background"},
-                    Parent = KeyHolder.Instance,
+                    Parent = Library.Holder.Instance,
                     Name = "\0",
                     AnchorPoint = Vector2New(0, 0.5),
                     Position = UDim2New(0, 10, 0.5, 0),
@@ -3505,7 +3486,7 @@ local Library do
 
             -- estilo "Widget": textos sueltos en el centro de la pantalla, un poco mas abajo
             Items["Widget"] = Instances:Create("Frame", {
-                Parent = KeyHolder.Instance,
+                Parent = Library.Holder.Instance,
                 Name = "\0",
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
@@ -3547,19 +3528,25 @@ local Library do
                 TweenService:Create(Object, KeybindTweenInfo, Goal):Play()
             end
 
-            local ListShown = false
-            local HideToken = 0
+            -- el flag del toggle "Keybind List" manda; asi ningun otro script puede esconder la lista al cerrar el menu
+            local IsEnabled = function()
+                local Flag = Library.Flags["Keybind List"]
+                if type(Flag) == "boolean" then
+                    return Flag
+                end
+                return Enabled
+            end
 
             function KeybindList:UpdateSize(Rechecked)
                 local List = Items["KeybindsList"].Instance
                 local Widget = Items["Widget"].Instance
 
-                if List.Parent ~= KeyHolder.Instance then
-                    List.Parent = KeyHolder.Instance
+                if List.Parent ~= Library.Holder.Instance then
+                    List.Parent = Library.Holder.Instance
                 end
 
-                if Widget.Parent ~= KeyHolder.Instance then
-                    Widget.Parent = KeyHolder.Instance
+                if Widget.Parent ~= Library.Holder.Instance then
+                    Widget.Parent = Library.Holder.Instance
                 end
 
                 local Active = 0
@@ -3571,32 +3558,11 @@ local Library do
 
                 KeybindList.ActiveCount = Active
 
-                -- widget: solo se ve con el toggle activo (las filas se animan solas)
-                Widget.Visible = Enabled and Style == "Widget"
+                -- misma logica que el Player Indicator: solo depende del toggle (nunca de si el menu esta abierto o cerrado)
+                local On = IsEnabled()
 
-                -- normal: con el toggle activo se ve si hay keybinds activos o mientras la UI esta abierta
-                local WantShown = Enabled and Style == "Normal"
-
-                if WantShown then
-                    HideToken += 1
-                    ListShown = true
-                    List.Visible = true
-                elseif not (Enabled and Style == "Normal") then
-                    HideToken += 1
-                    ListShown = false
-                    List.Visible = false
-                elseif ListShown then
-                    -- ya no queda ninguno y la UI esta cerrada: se va junto con la animacion de salida
-                    HideToken += 1
-                    local Token = HideToken
-
-                    task.delay(0.15, function()
-                        if HideToken == Token and KeybindList.ActiveCount == 0 and Library.MenuOpen ~= true then
-                            ListShown = false
-                            List.Visible = false
-                        end
-                    end)
-                end
+                Widget.Visible = On and Style == "Widget"
+                List.Visible = On and Style == "Normal"
 
                 local Title = Items["Title"].Instance
                 local Width = Title.TextBounds.X + 8
@@ -3612,6 +3578,13 @@ local Library do
 
                         Row.Visible = true
                         Width = math.max(Width, Row.TextBounds.X + 8)
+
+                        -- fila nueva: empieza mas abajo, transparente, y sube a su lugar
+                        if Value.Fresh then
+                            Value.Fresh = false
+                            Row.Position = UDim2New(0, 8, 0, Y + 12)
+                            Row.TextTransparency = 1
+                        end
 
                         Play(Row, {
                             Position = UDim2New(0, 8, 0, Y),
@@ -3645,55 +3618,36 @@ local Library do
                 KeybindList:UpdateSize()
             end
 
-            -- red de seguridad: cada frame se comprueba que la lista este como toca
-            -- (visible con keybinds activos o con la UI abierta, y con la UI cerrada tambien si hay activos)
+            -- cada frame se asegura de que la lista este donde y como toca (como el Player Indicator, no se cierra con el menu)
             local LastRefresh = 0
             Library:Connect(RunService.Heartbeat, function()
-                if not KeyHolder.Instance.Enabled then
-                    KeyHolder.Instance.Enabled = true
-                end
-
                 local List = Items["KeybindsList"].Instance
                 local Widget = Items["Widget"].Instance
 
-                if List.Parent ~= KeyHolder.Instance then
-                    List.Parent = KeyHolder.Instance
+                if List.Parent ~= Library.Holder.Instance then
+                    List.Parent = Library.Holder.Instance
                 end
 
-                if Widget.Parent ~= KeyHolder.Instance then
-                    Widget.Parent = KeyHolder.Instance
+                if Widget.Parent ~= Library.Holder.Instance then
+                    Widget.Parent = Library.Holder.Instance
                 end
 
-                local Active = 0
-                for Index, Value in KeybindList.Keys do
-                    if Value.Showing then
-                        Active += 1
-                    end
+                local On = IsEnabled()
+                local NormalOn = On and Style == "Normal"
+                local WidgetOn = On and Style == "Widget"
+
+                if List.Visible ~= NormalOn then
+                    List.Visible = NormalOn
                 end
 
-                local NormalOn = Enabled and Style == "Normal"
-
-                if NormalOn then
-                    if not List.Visible then
-                        ListShown = true
-                        List.Visible = true
-                    end
-
-                    -- re-medir de vez en cuando por si el tamano se quedo mal
-                    if os.clock() - LastRefresh > 1 then
-                        LastRefresh = os.clock()
-                        KeybindList:UpdateSize(true)
-                    end
-                elseif List.Visible and not ListShown then
-                    List.Visible = false
-                elseif not NormalOn and List.Visible then
-                    ListShown = false
-                    List.Visible = false
-                end
-
-                local WidgetOn = Enabled and Style == "Widget"
                 if Widget.Visible ~= WidgetOn then
                     Widget.Visible = WidgetOn
+                end
+
+                -- re-medir de vez en cuando por si el tamano se quedo mal
+                if NormalOn and os.clock() - LastRefresh > 1 then
+                    LastRefresh = os.clock()
+                    KeybindList:UpdateSize(true)
                 end
             end)
 
@@ -3794,8 +3748,8 @@ local Library do
 
                     if Bool then
                         NewKeyText.Instance.Visible = true
-                        NewKeyText.Instance.Position = UDim2New(0, 0, 0, NewKeyText.Instance.Position.Y.Offset)
                         NewKeyText.Instance.TextTransparency = 1
+                        NewKey.Fresh = true
 
                         -- widget: fade in desde abajo + pop in
                         WidgetRow.Instance.Visible = true
@@ -3813,8 +3767,10 @@ local Library do
 
                         KeybindList:UpdateSize()
                     else
+                        -- sale hacia abajo mientras se desvanece
+                        NewKey.Fresh = false
                         Play(NewKeyText.Instance, {
-                            Position = UDim2New(0, 0, 0, NewKeyText.Instance.Position.Y.Offset),
+                            Position = UDim2New(0, 8, 0, NewKeyText.Instance.Position.Y.Offset + 12),
                             TextTransparency = 1
                         })
 
@@ -6602,9 +6558,9 @@ local Library do
                     AutomaticSize = Enum.AutomaticSize.X,
                     BorderSizePixel = 0,
                     TextSize = 12,
-                    BackgroundTransparency = 0,
+                    BackgroundTransparency = 1,
                     BackgroundColor3 = Library.Theme["Background"],
-                    Theme = {TextColor3 = "Text", BackgroundColor3 = "Background"}
+                    Theme = {TextColor3 = "Text"}
                 })
 
                 Instances:Create("UIPadding", {
