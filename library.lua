@@ -4298,21 +4298,7 @@ local Library do
                 Stage.Position = UDim2New(0, 0, 0, 0)
                 Stage.Size = UDim2New(1, 0, 1, 0)
 
-                local Scale = Instance.new("UIScale")
-                Scale.Parent = Canvas
-                local Fit = function()
-                    local Size, Base = Stage.AbsoluteSize, Canvas.Size
-                    local Current = math.max(Scale.Scale, 0.01)
-                    -- AbsoluteSize del Stage incluye la escala del menu, la quitamos con la del canvas
-                    local Outer = Canvas.AbsoluteSize.X / math.max(Base.X.Offset * Current, 1)
-                    if Outer <= 0 then Outer = 1 end
-                    local New = math.min(Size.X / Outer / Base.X.Offset, Size.Y / Outer / Base.Y.Offset)
-                    if New > 0 then
-                        Scale.Scale = New
-                    end
-                end
-                Library:Connect(Stage:GetPropertyChangedSignal("AbsoluteSize"), Fit)
-                task.defer(Fit)
+                -- el preview se queda a tamano real: escalarlo rompe la fuente
 
                 -- el panel flotante subia el ZIndex; dentro del menu se baja para no tapar popups
                 task.delay(0.25, function()
@@ -4581,7 +4567,7 @@ local Library do
                 Row.Prio.Instance.Text = Prio
 
                 local Color = PrioColors[Prio]
-                for _, Label in { Row.Name, Row.Display, Row.Prio } do
+                for _, Label in { Row.Name, Row.Prio } do
                     if Color then
                         Label:ChangeItemTheme({TextColor3 = function() return Color end})
                         Label.Instance.TextColor3 = Color
@@ -4645,7 +4631,7 @@ local Library do
                     BackgroundColor3 = Library.Theme["Border"]
                 })
 
-                for _, Scale in {0.36, 0.69} do
+                for _, Scale in {0.69} do
                     Instances:Create("Frame", {
                         Theme = {BackgroundColor3 = "Border"},
                         Parent = Row.Button.Instance,
@@ -4669,27 +4655,7 @@ local Library do
                     TextStrokeTransparency = 0.35,
                     BackgroundTransparency = 1,
                     Position = UDim2New(0, 12, 0, 0),
-                    Size = UDim2New(0.36, -18, 1, 0),
-                    BorderSizePixel = 0,
-                    TextXAlignment = Enum.TextXAlignment.Left,
-                    TextTruncate = Enum.TextTruncate.AtEnd,
-                    TextSize = 12,
-                    BackgroundColor3 = FromRGB(255, 255, 255)
-                })
-
-                Row.Display = Instances:Create("TextLabel", {
-                    Theme = {TextColor3 = "Text"},
-                    Parent = Row.Button.Instance,
-                    Name = "\0",
-                    FontFace = Library.MenuFont,
-                    TextColor3 = Library.Theme["Text"],
-                    BorderColor3 = FromRGB(0, 0, 0),
-                    Text = Plr.DisplayName,
-                    TextStrokeColor3 = FromRGB(0, 0, 0),
-                    TextStrokeTransparency = 0.35,
-                    BackgroundTransparency = 1,
-                    Position = UDim2New(0.36, 10, 0, 0),
-                    Size = UDim2New(0.33, -16, 1, 0),
+                    Size = UDim2New(0.69, -18, 1, 0),
                     BorderSizePixel = 0,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     TextTruncate = Enum.TextTruncate.AtEnd,
