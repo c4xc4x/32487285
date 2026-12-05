@@ -70,11 +70,11 @@ local Library do
 
         GlowTransparency = 0.85,
 
-        SectionHeader = 19,
+        SectionHeader = 14,
 
         DropdownIcon = { "+", "-" },
 
-        DimDisabledText = true,
+        DimDisabledText = false,
 
         RainbowSpeed = 0.28,
 
@@ -925,14 +925,26 @@ local Library do
             ["Monocraft"] = "https://raw.githubusercontent.com/smi9/UnnamedCheats/refs/heads/main/Monocraft",
             ["Smallest Pixel-7"] = "https://github.com/i77lhm/storage/raw/refs/heads/main/fonts/smallest_pixel-7.ttf",
             ["Pixel Arial"] = "https://github.com/smi9/UnnamedCheats/raw/refs/heads/main/PixelArial.TTF",
-            ["Arial"] = "https://raw.githubusercontent.com/smi9/UnnamedCheats/refs/heads/main/Arial.ttf"
+            ["Arial"] = "https://raw.githubusercontent.com/smi9/UnnamedCheats/refs/heads/main/Arial.ttf",
+            ["Tahoma Bold"] = "https://github.com/i77lhm/storage/raw/refs/heads/main/fonts/tahoma_bold.ttf"
         }
-        Library.UIFontNames = { "Monocraft", "Proggy Clean", "Smallest Pixel-7", "Pixel Arial", "Arial" }
+        Library.UIFontNames = {
+            "Monocraft", "Proggy Clean", "Smallest Pixel-7", "Pixel Arial", "Arial", "Tahoma Bold",
+            "Roblox Code", "Roblox Arcade", "Roblox SciFi", "Roblox Ubuntu", "Roblox Roboto Mono", "Roblox Gotham"
+        }
         -- fuentes cuyo archivo se descarga codificado en base64 (hay que decodificarlo antes de guardarlo como .ttf)
         Library.UIFontBase64 = { ["Monocraft"] = true }
         -- ajuste de tamaño de texto por fuente (si Monocraft se ve grande/chico, cambia este numero: -1, 0, 1...)
         Library.UIFontSizeDelta = { ["Monocraft"] = -1 }
-        Library.UIFontCache = { ["Proggy Clean"] = ProggyClean }
+        Library.UIFontCache = {
+            ["Proggy Clean"] = ProggyClean,
+            ["Roblox Code"] = Font.fromEnum(Enum.Font.Code),
+            ["Roblox Arcade"] = Font.fromEnum(Enum.Font.Arcade),
+            ["Roblox SciFi"] = Font.fromEnum(Enum.Font.SciFi),
+            ["Roblox Ubuntu"] = Font.fromEnum(Enum.Font.Ubuntu),
+            ["Roblox Roboto Mono"] = Font.fromEnum(Enum.Font.RobotoMono),
+            ["Roblox Gotham"] = Font.fromEnum(Enum.Font.Gotham)
+        }
         Library.UIFontName = "Proggy Clean"
 
         local Base64Decode = function(Data)
@@ -1031,16 +1043,24 @@ local Library do
             Library.SubFont = New
             Library.Font = New
 
-            if Library.Holder and Old and Old.Family ~= New.Family then
-                for _, Object in Library.Holder.Instance:GetDescendants() do
-                    if Object:IsA("TextLabel") or Object:IsA("TextButton") or Object:IsA("TextBox") then
-                        local Face = Object.FontFace
-                        if Face.Family == Old.Family then
-                            Object.FontFace = New
-                            Object.TextSize = Object.TextSize + Delta
+            if Library.Holder and Old and (Old.Family ~= New.Family or Old.Weight ~= New.Weight) then
+                for _, Holder in {Library.Holder, Library.UnusedHolder} do
+                    for _, Object in Holder.Instance:GetDescendants() do
+                        if Object:IsA("TextLabel") or Object:IsA("TextButton") or Object:IsA("TextBox") then
+                            local Face = Object.FontFace
+                            if Face.Family == Old.Family and Face.Weight == Old.Weight then
+                                Object.FontFace = New
+                                Object.TextSize = math.max(8, Object.TextSize + Delta)
+                            end
                         end
                     end
                 end
+            end
+
+            if Library.KeyList then
+                task.defer(function()
+                    Library.KeyList:UpdateSize()
+                end)
             end
 
             return true
@@ -2790,7 +2810,7 @@ local Library do
                     TextSize = 12,
                     BackgroundColor3 = FromRGB(255, 255, 255)
                 })  ModeItems["Text"]:AddToTheme({TextColor3 = function()
-                    return Library.Theme["Inactive Text"]
+                    return Library.Theme["Text"]
                 end})
 
                 ModeItems["Background"] = Instances:Create("Frame", {
@@ -2821,9 +2841,9 @@ local Library do
                             Value.Accent1:Tween(nil, {BackgroundTransparency = 1, Size = UDim2New(0, 1, 0, 0)})
                             Value.Accent2:Tween(nil, {BackgroundTransparency = 1, Size = UDim2New(0, 1, 0, 0)})
                             Value.Text:ChangeItemTheme({TextColor3 = function()
-                                return Library.Theme["Inactive Text"]
+                                return Library.Theme["Text"]
                             end})
-                            Value.Text:Tween(nil, {TextColor3 = Library.Theme["Inactive Text"]})
+                            Value.Text:Tween(nil, {TextColor3 = Library.Theme["Text"]})
                             Value.Background:Tween(nil, {BackgroundTransparency = 1})
                         end
                     end
@@ -3493,7 +3513,7 @@ local Library do
                 Widget.Visible = Enabled and Style == "Widget"
 
                 -- normal: con el toggle activo se ve si hay keybinds activos o mientras la UI esta abierta
-                local WantShown = Enabled and Style == "Normal" and (Active > 0 or Library.MenuOpen == true)
+                local WantShown = Enabled and Style == "Normal"
 
                 if WantShown then
                     HideToken += 1
@@ -3588,14 +3608,14 @@ local Library do
 
                 local NormalOn = Enabled and Style == "Normal"
 
-                if NormalOn and (Active > 0 or Library.MenuOpen == true) then
+                if NormalOn then
                     if not List.Visible then
                         ListShown = true
                         List.Visible = true
                     end
 
                     -- re-medir de vez en cuando por si el tamano se quedo mal
-                    if Active > 0 and os.clock() - LastRefresh > 1 then
+                    if os.clock() - LastRefresh > 1 then
                         LastRefresh = os.clock()
                         KeybindList:UpdateSize(true)
                     end
@@ -5918,17 +5938,17 @@ local Library do
 
                 Items["Logo"].Instance.Text = ""
 
-                -- linea gris bajo la barra del titulo para separarla del contenido
+                -- linea de acento bajo la barra del titulo para separarla del contenido
                 Items["TopLine"] = Instances:Create("Frame", {
                     Parent = Items["Top"].Instance,
                     Name = "\0",
                     AnchorPoint = Vector2New(0, 1),
                     Position = UDim2New(0, 0, 1, 0),
-                    Size = UDim2New(1, 0, 0, 1),
+                    Size = UDim2New(1, 0, 0, 2),
                     ZIndex = 2,
                     BorderSizePixel = 0,
-                    BackgroundColor3 = Library.Theme["Outline"],
-                    Theme = {BackgroundColor3 = "Outline"}
+                    BackgroundColor3 = Library.Theme["Accent"],
+                    Theme = {BackgroundColor3 = "Accent"}
                 })
 
                 Items["SubPages"] = Instances:Create("Frame", {
@@ -6497,47 +6517,36 @@ local Library do
                     BackgroundTransparency = 1,
                     Size = UDim2New(1, 0, 0, Library.SectionHeader),
                     BorderSizePixel = 0,
-                    ClipsDescendants = true,
                     ZIndex = 2,
                     BackgroundColor3 = FromRGB(255, 255, 255)
                 })
 
-                Items["Liner"] = Instances:Create("Frame", {
-                    Parent = Items["Header"].Instance,
-                    Name = "\0",
-                    AnchorPoint = Vector2New(0, 0),
-                    Position = UDim2New(0, 0, 0, 0),
-                    BorderColor3 = FromRGB(0, 0, 0),
-                    Size = UDim2New(1, 0, 0, 2),
-                    ZIndex = 2,
-                    BorderSizePixel = 0,
-                    BackgroundColor3 = Library.Theme["Accent"]
-                })  Items["Liner"]:AddToTheme({BackgroundColor3 = "Accent"})
-
+                -- titulo mitad fuera / mitad dentro del borde de la seccion
                 Items["Text"] = Instances:Create("TextLabel", {
-                    Parent = Items["Header"].Instance,
+                    Parent = Items["Outline"].Instance,
                     Name = "\0",
                     FontFace = Library.MenuFont,
                     TextColor3 = Library.Theme["Text"],
                     BorderColor3 = FromRGB(0, 0, 0),
                     Text = Section.Name,
-                    ZIndex = 3,
-                    TextXAlignment = Enum.TextXAlignment.Left,
+                    ZIndex = 5,
+                    TextXAlignment = Enum.TextXAlignment.Center,
                     AnchorPoint = Vector2New(0, 0.5),
-                    Position = UDim2New(0, 0, 0.5, 1),
-                    Size = UDim2New(1, 0, 1, -2),
+                    Position = UDim2New(0, 10, 0, -1),
+                    Size = UDim2New(0, 0, 0, 14),
+                    AutomaticSize = Enum.AutomaticSize.X,
                     BorderSizePixel = 0,
-                    TextSize = 11,
-                    BackgroundTransparency = 1,
-                    BackgroundColor3 = FromRGB(255, 255, 255),
-                    Theme = {TextColor3 = "Text"}
+                    TextSize = 12,
+                    BackgroundTransparency = 0,
+                    BackgroundColor3 = Library.Theme["Background"],
+                    Theme = {TextColor3 = "Text", BackgroundColor3 = "Background"}
                 })
 
                 Instances:Create("UIPadding", {
                     Parent = Items["Text"].Instance,
                     Name = "\0",
-                    PaddingRight = UDimNew(0, 10),
-                    PaddingLeft = UDimNew(0, 10)
+                    PaddingRight = UDimNew(0, 4),
+                    PaddingLeft = UDimNew(0, 4)
                 })
 
                 Items["Elements"] = Instances:Create("ScrollingFrame", {
@@ -7444,11 +7453,11 @@ local Library do
                     })  OptionItems["Accent2"]:AddToTheme({BackgroundColor3 = "Dark Accent"})
 
                     OptionItems["Text"] = Instances:Create("TextLabel", {
-                    Theme = {TextColor3 = "Inactive Text"},
+                    Theme = {TextColor3 = "Text"},
                         Parent = OptionItems["Disabled"].Instance,
                         Name = "\0",
                         FontFace = Library.MenuFont,
-                        TextColor3 = Library.Theme["Inactive Text"],
+                        TextColor3 = Library.Theme["Text"],
                         BorderColor3 = FromRGB(0, 0, 0),
                         Text = Option,
                         AnchorPoint = Vector2New(0, 0.5),
@@ -7460,7 +7469,7 @@ local Library do
                         TextSize = 12,
                         BackgroundColor3 = FromRGB(255, 255, 255)
                     })  OptionItems["Text"]:AddToTheme({TextColor3 = function()
-                        return Library.Theme["Inactive Text"]
+                        return Library.Theme["Text"]
                     end})
 
                     OptionItems["Background"] = Instances:Create("Frame", {
@@ -7500,21 +7509,21 @@ local Library do
                         OptionData.Accent1:Tween(nil, {BackgroundTransparency = 1, Size = UDim2New(0, 1, 0, 0)})
                         OptionData.Accent2:Tween(nil, {BackgroundTransparency = 1, Size = UDim2New(0, 1, 0, 0)})
                         OptionData.Text:ChangeItemTheme({TextColor3 = function()
-                            return Library.Theme["Inactive Text"]
+                            return Library.Theme["Text"]
                         end})
-                        OptionData.Text:Tween(nil, {TextColor3 = Library.Theme["Inactive Text"]})
+                        OptionData.Text:Tween(nil, {TextColor3 = Library.Theme["Text"]})
                         OptionData.Background:Tween(nil, {BackgroundTransparency = 1})
                     end
                 end
 
                 function OptionData:OnHover()
                     if OptionData.Selected then return end
-                    OptionData.Text:Tween(nil, {TextColor3 = Library.Theme["Inactive Text"]})
+                    OptionData.Text:Tween(nil, {TextColor3 = Library.Theme["Text"]})
                 end
 
                 function OptionData:OnHoverLeave()
                     if OptionData.Selected then return end
-                    OptionData.Text:Tween(nil, {TextColor3 = Library.Theme["Inactive Text"]})
+                    OptionData.Text:Tween(nil, {TextColor3 = Library.Theme["Text"]})
                 end
 
                 OptionData.Button:OnHover(OptionData.OnHover)
@@ -8177,11 +8186,11 @@ local Library do
                     })  OptionItems["Accent2"]:AddToTheme({BackgroundColor3 = "Dark Accent"})
 
                     OptionItems["Text"] = Instances:Create("TextLabel", {
-                    Theme = {TextColor3 = "Inactive Text"},
+                    Theme = {TextColor3 = "Text"},
                         Parent = OptionItems["Disabled"].Instance,
                         Name = "\0",
                         FontFace = Library.MenuFont,
-                        TextColor3 = Library.Theme["Inactive Text"],
+                        TextColor3 = Library.Theme["Text"],
                         BorderColor3 = FromRGB(0, 0, 0),
                         Text = Option,
                         AnchorPoint = Vector2New(0, 0.5),
@@ -8193,7 +8202,7 @@ local Library do
                         TextSize = 12,
                         BackgroundColor3 = FromRGB(255, 255, 255)
                     })  OptionItems["Text"]:AddToTheme({TextColor3 = function()
-                        return Library.Theme["Inactive Text"]
+                        return Library.Theme["Text"]
                     end})
 
                     OptionItems["Background"] = Instances:Create("Frame", {
@@ -8233,21 +8242,21 @@ local Library do
                         OptionData.Accent1:Tween(nil, {BackgroundTransparency = 1, Size = UDim2New(0, 1, 0, 0)})
                         OptionData.Accent2:Tween(nil, {BackgroundTransparency = 1, Size = UDim2New(0, 1, 0, 0)})
                         OptionData.Text:ChangeItemTheme({TextColor3 = function()
-                            return Library.Theme["Inactive Text"]
+                            return Library.Theme["Text"]
                         end})
-                        OptionData.Text:Tween(nil, {TextColor3 = Library.Theme["Inactive Text"]})
+                        OptionData.Text:Tween(nil, {TextColor3 = Library.Theme["Text"]})
                         OptionData.Background:Tween(nil, {BackgroundTransparency = 1})
                     end
                 end
 
                 function OptionData:OnHover()
                     if OptionData.Selected then return end
-                    OptionData.Text:Tween(nil, {TextColor3 = Library.Theme["Inactive Text"]})
+                    OptionData.Text:Tween(nil, {TextColor3 = Library.Theme["Text"]})
                 end
 
                 function OptionData:OnHoverLeave()
                     if OptionData.Selected then return end
-                    OptionData.Text:Tween(nil, {TextColor3 = Library.Theme["Inactive Text"]})
+                    OptionData.Text:Tween(nil, {TextColor3 = Library.Theme["Text"]})
                 end
 
                 OptionData.Button:OnHover(OptionData.OnHover)
@@ -8688,6 +8697,20 @@ local Library do
                         Value = Value[1]
                     end
                     KeybindList:SetStyle(Value)
+                end})
+
+                MenuSection:Dropdown({Name = "UI Font", Flag = "UI Font", Items = Library.UIFontNames, Default = Library.UIFontName, Callback = function(Value)
+                    if type(Value) == "table" then
+                        Value = Value[1]
+                    end
+
+                    if type(Value) ~= "string" or Value == Library.UIFontName then
+                        return
+                    end
+
+                    task.spawn(function()
+                        Library:SetUIFont(Value)
+                    end)
                 end})
 
                 MenuSection:Toggle({Name = "Watermark", Flag = "Watermark", Default = true, Callback = function(Value)
