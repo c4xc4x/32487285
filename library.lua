@@ -1252,7 +1252,10 @@ local Library do
     end
 
     Library.AddToTheme = function(self, Item, Properties)
-        Item = Item.Instance or Item
+        -- acepta tanto el wrapper de la libreria como una Instance normal
+        if typeof(Item) ~= "Instance" then
+            Item = Item.Instance or Item
+        end
 
         local ThemeData = {
             Item = Item,
