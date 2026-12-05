@@ -72,7 +72,7 @@ local Library do
 
         GlowTransparency = 0.85,
 
-        SectionHeader = 8,
+        SectionHeader = 11,
 
         DropdownIcon = { "+", "-" },
 
@@ -4187,6 +4187,71 @@ local Library do
                     return nil
                 end
                 return MinX, MinY, MaxX, MaxY
+            end
+
+            -- box con las 4 lineas siempre visibles y el fill por dentro
+            function Preview:StyleBox(Box, Fill, Color)
+                Box.BackgroundTransparency = 1
+                Box.BorderSizePixel = 0
+                if Box:IsA("ImageLabel") then
+                    Box.ImageTransparency = 1
+                end
+
+                for _, Child in Box:GetChildren() do
+                    if Child:IsA("UIStroke") then
+                        Child:Destroy()
+                    end
+                end
+
+                local Base = Box.ZIndex
+
+                if Fill then
+                    Fill.Parent = Box
+                    Fill.AnchorPoint = Vector2New(0, 0)
+                    Fill.Position = UDim2FromOffset(1, 1)
+                    Fill.Size = UDim2New(1, -2, 1, -2)
+                    Fill.BorderSizePixel = 0
+                    Fill.ZIndex = Base + 1
+                end
+
+                local Edges = Box:FindFirstChild("PreviewEdges")
+                if not Edges then
+                    Edges = Instance.new("Frame")
+                    Edges.Name = "PreviewEdges"
+                    Edges.BackgroundTransparency = 1
+                    Edges.BorderSizePixel = 0
+                    Edges.Size = UDim2New(1, 0, 1, 0)
+
+                    local Outline = Instance.new("UIStroke")
+                    Outline.Color = FromRGB(0, 0, 0)
+                    Outline.Thickness = 1
+                    Outline.LineJoinMode = Enum.LineJoinMode.Miter
+                    Outline.Parent = Edges
+
+                    for Name, Data in {
+                        Top = { UDim2New(0, 0, 0, 0), UDim2New(1, 0, 0, 1) },
+                        Bottom = { UDim2New(0, 0, 1, -1), UDim2New(1, 0, 0, 1) },
+                        Left = { UDim2New(0, 0, 0, 0), UDim2New(0, 1, 1, 0) },
+                        Right = { UDim2New(1, -1, 0, 0), UDim2New(0, 1, 1, 0) }
+                    } do
+                        local Line = Instance.new("Frame")
+                        Line.Name = Name
+                        Line.BorderSizePixel = 0
+                        Line.Position = Data[1]
+                        Line.Size = Data[2]
+                        Line.Parent = Edges
+                    end
+
+                    Edges.Parent = Box
+                end
+
+                Edges.ZIndex = Base + 2
+                for _, Line in Edges:GetChildren() do
+                    if Line:IsA("Frame") then
+                        Line.ZIndex = Base + 3
+                        Line.BackgroundColor3 = Color or FromRGB(255, 255, 255)
+                    end
+                end
             end
 
             function Preview:FitBox(Box, Target, Pad)
