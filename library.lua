@@ -928,22 +928,16 @@ local Library do
             ["Arial"] = "https://raw.githubusercontent.com/smi9/UnnamedCheats/refs/heads/main/Arial.ttf",
             ["Tahoma Bold"] = "https://github.com/i77lhm/storage/raw/refs/heads/main/fonts/tahoma_bold.ttf"
         }
-        Library.UIFontNames = {
-            "Monocraft", "Proggy Clean", "Smallest Pixel-7", "Pixel Arial", "Arial", "Tahoma Bold",
-            "Roblox Code", "Roblox Arcade", "Roblox SciFi", "Roblox Ubuntu", "Roblox Roboto Mono", "Roblox Gotham"
-        }
+        Library.UIFontNames = { "Proggy Clean", "Monocraft", "Zekton", "Pixel Arial", "Tahoma Bold", "Ubuntu" }
+        -- fuentes que se cargan desde un archivo local (workspace/Pandora/Fonts/Zekton.ttf) si no tienen URL
+        Library.UIFontLocal = { ["Zekton"] = true }
         -- fuentes cuyo archivo se descarga codificado en base64 (hay que decodificarlo antes de guardarlo como .ttf)
         Library.UIFontBase64 = { ["Monocraft"] = true }
         -- ajuste de tamaño de texto por fuente (si Monocraft se ve grande/chico, cambia este numero: -1, 0, 1...)
         Library.UIFontSizeDelta = { ["Monocraft"] = -1 }
         Library.UIFontCache = {
             ["Proggy Clean"] = ProggyClean,
-            ["Roblox Code"] = Font.fromEnum(Enum.Font.Code),
-            ["Roblox Arcade"] = Font.fromEnum(Enum.Font.Arcade),
-            ["Roblox SciFi"] = Font.fromEnum(Enum.Font.SciFi),
-            ["Roblox Ubuntu"] = Font.fromEnum(Enum.Font.Ubuntu),
-            ["Roblox Roboto Mono"] = Font.fromEnum(Enum.Font.RobotoMono),
-            ["Roblox Gotham"] = Font.fromEnum(Enum.Font.Gotham)
+            ["Ubuntu"] = Font.fromEnum(Enum.Font.Ubuntu)
         }
         Library.UIFontName = "Proggy Clean"
 
@@ -990,7 +984,7 @@ local Library do
             end
 
             local Url = Library.UIFontUrls[Name]
-            if not Url then
+            if not Url and not Library.UIFontLocal[Name] then
                 return nil
             end
 
@@ -1006,6 +1000,10 @@ local Library do
                 end
 
                 if not Valid then
+                    if not Url then
+                        error("font file not found: " .. TtfPath)
+                    end
+
                     local Raw = game:HttpGet(Url)
                     if Library.UIFontBase64[Name] then
                         Raw = Base64Decode(Raw)
@@ -1044,7 +1042,9 @@ local Library do
             Library.Font = New
 
             if Library.Holder and Old and (Old.Family ~= New.Family or Old.Weight ~= New.Weight) then
-                for _, Holder in {Library.Holder, Library.UnusedHolder} do
+                for _, Holder in {Library.Holder, Library.UnusedHolder, Library.KeyListHolder} do
+                    if not Holder then continue end
+
                     for _, Object in Holder.Instance:GetDescendants() do
                         if Object:IsA("TextLabel") or Object:IsA("TextButton") or Object:IsA("TextBox") then
                             local Face = Object.FontFace
@@ -1064,17 +1064,6 @@ local Library do
             end
 
             return true
-        end
-
-        if not Library:SetUIFont("Monocraft") then
-            task.spawn(function()
-                for Attempt = 1, 20 do
-                    task.wait(3)
-                    if Library:SetUIFont("Monocraft") then
-                        break
-                    end
-                end
-            end)
         end
     end
 
@@ -3324,6 +3313,21 @@ local Library do
             local KeybindList = { Keys = { } }
             Library.KeyList = KeybindList
 
+            -- ScreenGui propio: la lista no depende del Holder del menu, asi que nunca se esconde al cerrar la UI
+            local KeyHolder = Library.KeyListHolder
+            if not KeyHolder or not KeyHolder.Instance or not KeyHolder.Instance.Parent then
+                KeyHolder = Instances:Create("ScreenGui", {
+                    Parent = gethui(),
+                    Name = "\0",
+                    ZIndexBehavior = Enum.ZIndexBehavior.Global,
+                    DisplayOrder = 2147483646,
+                    IgnoreGuiInset = true,
+                    ResetOnSpawn = false,
+                    Enabled = true
+                })
+                Library.KeyListHolder = KeyHolder
+            end
+
             local Enabled = true
             local Style = "Normal"
             KeybindList.Style = Style
@@ -3331,7 +3335,7 @@ local Library do
             local Items = { } do
                 Items["KeybindsList"] = Instances:Create("Frame", {
                     Theme = {BackgroundColor3 = "Background"},
-                    Parent = Library.Holder.Instance,
+                    Parent = KeyHolder.Instance,
                     Name = "\0",
                     AnchorPoint = Vector2New(0, 0.5),
                     Position = UDim2New(0, 10, 0.5, 0),
@@ -3443,7 +3447,7 @@ local Library do
 
             -- estilo "Widget": textos sueltos en el centro de la pantalla, un poco mas abajo
             Items["Widget"] = Instances:Create("Frame", {
-                Parent = Library.Holder.Instance,
+                Parent = KeyHolder.Instance,
                 Name = "\0",
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
@@ -3492,12 +3496,12 @@ local Library do
                 local List = Items["KeybindsList"].Instance
                 local Widget = Items["Widget"].Instance
 
-                if List.Parent ~= Library.Holder.Instance then
-                    List.Parent = Library.Holder.Instance
+                if List.Parent ~= KeyHolder.Instance then
+                    List.Parent = KeyHolder.Instance
                 end
 
-                if Widget.Parent ~= Library.Holder.Instance then
-                    Widget.Parent = Library.Holder.Instance
+                if Widget.Parent ~= KeyHolder.Instance then
+                    Widget.Parent = KeyHolder.Instance
                 end
 
                 local Active = 0
@@ -3588,15 +3592,19 @@ local Library do
             -- (visible con keybinds activos o con la UI abierta, y con la UI cerrada tambien si hay activos)
             local LastRefresh = 0
             Library:Connect(RunService.Heartbeat, function()
+                if not KeyHolder.Instance.Enabled then
+                    KeyHolder.Instance.Enabled = true
+                end
+
                 local List = Items["KeybindsList"].Instance
                 local Widget = Items["Widget"].Instance
 
-                if List.Parent ~= Library.Holder.Instance then
-                    List.Parent = Library.Holder.Instance
+                if List.Parent ~= KeyHolder.Instance then
+                    List.Parent = KeyHolder.Instance
                 end
 
-                if Widget.Parent ~= Library.Holder.Instance then
-                    Widget.Parent = Library.Holder.Instance
+                if Widget.Parent ~= KeyHolder.Instance then
+                    Widget.Parent = KeyHolder.Instance
                 end
 
                 local Active = 0
@@ -8445,12 +8453,7 @@ local Library do
 
                             local Goal = { }
 
-                            if Object:IsA("TextLabel") or Object:IsA("TextButton") or Object:IsA("TextBox") then
-                                if Saved.TextColor3 == nil then
-                                    Saved.TextColor3 = Object.TextColor3
-                                end
-                                Goal.TextColor3 = DimTextColor
-                            end
+                            -- los textos mantienen su color (Theme "Text"); el bloqueo solo bloquea la interaccion
 
                             if next(Goal) then
                                 TweenService:Create(Object, Info, Goal):Play()
