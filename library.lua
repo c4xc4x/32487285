@@ -72,7 +72,7 @@ local Library do
 
         GlowTransparency = 0.85,
 
-        SectionHeader = 11,
+        SectionHeader = 12,
 
         DropdownIcon = { "+", "-" },
 
@@ -4343,7 +4343,7 @@ local Library do
                 SubPages = { }
             }, Library.Pages)
 
-            local Section = Library.Pages.Section(FakePage, {Name = "Players"})
+            local Section = Library.Pages.Section(FakePage, {Name = "Player list"})
 
             do
                 local Title = Section.Items["Text"].Instance
@@ -5173,6 +5173,14 @@ local Library do
                     Indicator:SetInfo(nil)
                 end
                 Indicator:Apply()
+            end
+
+            -- el lock manda; sin lock se muestra el target del silent aim
+            function Indicator:SetTargets(LockPlayer, SilentPlayer)
+                local Player = LockPlayer or SilentPlayer
+                if Player ~= Indicator.Player then
+                    Indicator:SetPlayer(Player)
+                end
             end
 
             function Indicator:SetVisibility(Bool)
@@ -8871,6 +8879,7 @@ local Library do
 
         do
             local MenuSection = MenuSubPage:Section({Name = "Menu"}) do
+                Library.MenuSectionObj = MenuSection
                 local PanelsSection = MenuSection
 
                 MenuSection:Toggle({Name = "Keybind List", Flag = "Keybind List", Default = true, Callback = function(Value)
