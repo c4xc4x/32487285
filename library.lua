@@ -931,6 +931,44 @@ local Library do
             Update()
         end
 
+        Library.Embolden = function(self, Obj)
+            if not Obj or Obj:GetAttribute("Embolden") then
+                return
+            end
+            Obj:SetAttribute("Embolden", true)
+
+            local Copy = Instance.new("TextLabel")
+            Copy.Name = "\0"
+            Copy.BackgroundTransparency = 1
+            Copy.BorderSizePixel = 0
+            Copy.Size = UDim2.new(1, 0, 1, 0)
+            Copy.Position = UDim2.new(0, 1, 0, 0)
+            Copy.RichText = false
+
+            local Sync = function()
+                Copy.Text = Obj.Text
+                Copy.FontFace = Obj.FontFace
+                Copy.TextSize = Obj.TextSize
+                Copy.TextColor3 = Obj.TextColor3
+                Copy.TextTransparency = Obj.TextTransparency
+                Copy.TextXAlignment = Obj.TextXAlignment
+                Copy.TextYAlignment = Obj.TextYAlignment
+            end
+
+            for _, Property in {"Text", "FontFace", "TextSize", "TextColor3", "TextTransparency", "TextXAlignment", "TextYAlignment"} do
+                Obj:GetPropertyChangedSignal(Property):Connect(Sync)
+            end
+
+            for _, Child in Obj:GetChildren() do
+                if Child:IsA("UIGradient") then
+                    Child:Clone().Parent = Copy
+                end
+            end
+
+            Sync()
+            Copy.Parent = Obj
+        end
+
         Library.TitleFontName = "Tahoma Bold"
         Library.TitleFontNames = { "Tahoma Bold", "Ubuntu Bold", "Ubuntu", "Proggy Clean", "Monocraft", "Pixel Arial", "Zekton" }
 
@@ -6150,6 +6188,8 @@ local Library do
                     PaddingLeft = UDimNew(0, 4)
                 })
 
+                Library:Embolden(Items["Text"].Instance)
+
                 Items["Elements"] = Instances:Create("ScrollingFrame", {
                     Parent = Items["Background"].Instance,
                     Name = "\0",
@@ -6532,6 +6572,7 @@ local Library do
                     ValueLabel.Position = UDim2New(0, 0, 0, 0)
                     ValueLabel.Size = UDim2New(1, 0, 1, 0)
                     Library:PixelCenter(ValueLabel, 0)
+                    Library:Embolden(ValueLabel)
                 end
 
                 Items["ButtonHolder"]:OnHover(function()
