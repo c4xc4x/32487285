@@ -226,7 +226,8 @@ local Library do
             ["Inactive Text"] = FromRGB(150, 150, 150),
             ["Element"] = FromRGB(42, 42, 42),
             ["Element 2"] = FromRGB(58, 58, 58),
-            ["Hovered Element"] = FromRGB(66, 66, 66)
+            ["Hovered Element"] = FromRGB(66, 66, 66),
+            ["Warning"] = FromRGB(255, 70, 70)
         }
     }
 
@@ -5262,7 +5263,7 @@ local Library do
                     AnchorPoint = Vector2New(0.5, 0.5),
                     Position = UDim2New(0.5, 0, 0.5, 0),
                     BorderColor3 = FromRGB(0, 0, 0),
-                    Size = UDim2New(0, 760, 0, 664),
+                    Size = UDim2New(0, 760, 0, 720),
                     BorderSizePixel = 0,
                     BackgroundColor3 = Library.Theme["Background"],
                     Theme = {BackgroundColor3 = "Background"}
@@ -6698,11 +6699,11 @@ local Library do
                 })
 
                 Items["Text"] = Instances:Create("TextLabel", {
-                    Theme = {TextColor3 = "Text"},
+                    Theme = {TextColor3 = Data.TextTheme or "Text"},
                     Parent = Items["Dropdown"].Instance,
                     Name = "\0",
                     FontFace = Library.MenuFont,
-                    TextColor3 = Library.Theme["Text"],
+                    TextColor3 = Library.Theme[Data.TextTheme or "Text"],
                     BorderColor3 = FromRGB(0, 0, 0),
                     Text = Dropdown.Name,
                     Size = UDim2New(0, 0, 0, 13),
@@ -7160,10 +7161,11 @@ local Library do
                 Dropdown:Set(Value)
             end
 
+            Dropdown.UI = Items
             return Dropdown
         end
 
-        Library.Sections.Label = function(self, Text)
+        Library.Sections.Label = function(self, Text, LabelData)
             local Label = {
                 Window = self.Window,
                 Page = self.Page,
@@ -7296,6 +7298,17 @@ local Library do
 
                 return NewKeybind
             end
+
+            if type(LabelData) == "table" then
+                if LabelData.TextSize then
+                    Items["Text"].Instance.TextSize = LabelData.TextSize
+                end
+                if LabelData.Theme then
+                    Items["Text"]:ChangeItemTheme({TextColor3 = LabelData.Theme})
+                    Items["Text"].Instance.TextColor3 = Library.Theme[LabelData.Theme]
+                end
+            end
+            Label.UI = Items
 
             return Label
         end
@@ -8247,7 +8260,7 @@ local Library do
                     end
                 })
 
-                for Index, Name in {"Border", "Outline", "Background", "Inline", "Text", "Inactive Text", "Element", "Element 2", "Hovered Element"} do
+                for Index, Name in {"Border", "Outline", "Background", "Inline", "Text", "Inactive Text", "Element", "Element 2", "Hovered Element", "Warning"} do
                     ColorsSection:Label(Name):Colorpicker({
                         Flag = Name .. "Theming",
                         Default = Library.Theme[Name],
@@ -8272,7 +8285,7 @@ local Library do
                             SetGlow(ThemeDefaults["Glow"])
                         end
 
-                        for _, Name in {"Border", "Outline", "Background", "Inline", "Text", "Inactive Text", "Element", "Element 2", "Hovered Element"} do
+                        for _, Name in {"Border", "Outline", "Background", "Inline", "Text", "Inactive Text", "Element", "Element 2", "Hovered Element", "Warning"} do
                             local SetColor = Library.SetFlags[Name .. "Theming"]
                             if SetColor then
                                 SetColor(ThemeDefaults[Name])
