@@ -5827,7 +5827,7 @@ local Library do
                     Items["Icon"] = Instances:Create("TextLabel", {
                         Parent = Items["Inactive"].Instance,
                         Name = "\0",
-                        FontFace = Library.MenuFont,
+                        FontFace = Library.SectionTitleFont,
                         Text = Page.Text,
                         TextSize = Data.TextSize or 16,
                         TextColor3 = Library.Theme["Inactive Text"],
