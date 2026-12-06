@@ -1007,7 +1007,7 @@ local Library do
 
         Library.ApplyTextShift = function(self, Object, Data)
             local Shift = Library.UIFontTextShift[Library.UIFontName] or 0
-            local Extra = Library.UITextExtraShift or 2
+            local Extra = Library.UITextExtraShift or 1
             local Position = Object.Position
             local Scale, Offset = Data.Scale, Data.Offset + Shift + Extra
 
@@ -4467,7 +4467,8 @@ local Library do
 
                 Items["Stats"] = { }
                 for Index, Label in { "Playtime", "Health", "Inventory" } do
-                    local Y = 3 + Index * 14
+                    local Y = 3 + (Index == 2 and 1 or Index) * 14
+                    local RowShown = Index == 2
                     Instances:Create("TextLabel", {
                         Theme = {TextColor3 = "Text"},
                         Parent = Items["Row"].Instance,
@@ -4476,6 +4477,7 @@ local Library do
                         TextColor3 = Library.Theme["Text"],
                         BorderColor3 = FromRGB(0, 0, 0),
                         Text = Label,
+                        Visible = RowShown,
                         Position = UDim2New(0, AVATAR + 8, 0, Y),
                         Size = UDim2New(0.5, -(AVATAR + 8) / 2, 0, 14),
                         BackgroundTransparency = 1,
@@ -4493,6 +4495,7 @@ local Library do
                         TextColor3 = Library.Theme["Text"],
                         BorderColor3 = FromRGB(0, 0, 0),
                         Text = "-",
+                        Visible = RowShown,
                         AnchorPoint = Vector2New(1, 0),
                         Position = UDim2New(1, 0, 0, Y),
                         Size = UDim2New(0.5, -(AVATAR + 8) / 2, 0, 14),
@@ -6206,7 +6209,7 @@ local Library do
                     ZIndex = 5,
                     TextXAlignment = Enum.TextXAlignment.Center,
                     AnchorPoint = Vector2New(0, 0.5),
-                    Position = UDim2New(0, 10, 0, -1),
+                    Position = UDim2New(0, 10, 0, -2),
                     Size = UDim2New(0, 0, 0, 14),
                     AutomaticSize = Enum.AutomaticSize.X,
                     BorderSizePixel = 0,
