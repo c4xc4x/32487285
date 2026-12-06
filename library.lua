@@ -7665,15 +7665,21 @@ local Library do
             end
 
             if Textbox.Multiline then
-                Items["Textbox"].Instance.Size = UDim2New(1, 0, 0, Textbox.Height)
+                local Top = Textbox.Name and 17 or 0
+                Items["Textbox"].Instance.Size = UDim2New(1, 0, 0, Textbox.Height + Top)
                 local Input = Items["Input"].Instance
-                Input.Size = UDim2New(1, -25, 1, 0)
-                Input.Position = UDim2New(0, 17, 0, 0)
+                Input.Size = UDim2New(1, -25, 1, -Top)
+                Input.Position = UDim2New(0, 17, 0, Top)
                 Input.MultiLine = true
                 Input.TextWrapped = true
                 Input.ClearTextOnFocus = false
                 Input.TextYAlignment = Enum.TextYAlignment.Top
                 Input.TextXAlignment = Enum.TextXAlignment.Left
+                local Pad = Input:FindFirstChildOfClass("UIPadding")
+                if Pad then
+                    Pad.PaddingTop = UDimNew(0, 4)
+                    Pad.PaddingRight = UDimNew(0, 4)
+                end
             end
 
             function Textbox:Get()
@@ -8356,7 +8362,6 @@ local Library do
 
     Library.CreateSettingsPage = function(self, Window, KeybindList, Watermark)
         local SettingsPage = Window:Page({Icon = "rbxassetid://124693018107383", NoAutoIcon = true})
-        SettingsPage.Items["Inactive"].Instance.LayoutOrder = 1000 -- script tabs go before Settings
 
         local TabIcons = {
             Menu = "rbxassetid://124693018107383",
@@ -8679,28 +8684,10 @@ local Library do
                 end
             end
 
-            local RemovePage = function(Page)
-                for _, Sub in table.clone(Page.SubPages) do pcall(RemoveSubPage, Sub) end
-                local WasActive = Page.Active
-                local Index = table.find(Window.Pages, Page)
-                if Index then
-                    table.remove(Window.Pages, Index)
-                end
-                Page.Items["Inactive"].Instance:Destroy()
-                Page.Items["PageContent"].Instance:Destroy()
-                Page.Items["SubPages"].Instance:Destroy()
-                if WasActive and Window.Pages[1] then
-                    for _, Other in Window.Pages do
-                        Other:Turn(Other == Window.Pages[1])
-                    end
-                end
-            end
-
             local Destroy = function(Inst)
                 for _, Function in Inst.Cleanups do pcall(Function) end
                 for _, Connection in Inst.Connections do pcall(function() Connection:Disconnect() end) end
                 for _, Sub in Inst.SubPages do pcall(RemoveSubPage, Sub) end
-                for _, Page in Inst.Pages do pcall(RemovePage, Page) end
                 for _, Section in Inst.Sections do pcall(function() Section.Items["Outline"].Instance:Destroy() end) end
                 for _, Flag in Inst.Flags do
                     Library.Flags[Flag] = nil
@@ -8720,154 +8707,69 @@ local Library do
 
             local ELEMENTS = {"Toggle", "Slider", "Dropdown", "Button", "Label", "Textbox", "Searchbox"}
 
-            -- gives any object the element shortcuts (obj:Button{...}) using one auto section
-            local AddShortcuts = function(Obj, GetSection)
-                for _, Kind in ELEMENTS do
-                    Obj[Kind] = function(_, ...)
-                        local Section = GetSection()
-                        return Section[Kind](Section, ...)
-                    end
-                end
-            end
-
             local BuildUI = function(Inst)
                 local UI = { }
 
-                local Norm = function(Data, Default)
-                    if type(Data) == "string" then Data = {Name = Data} end
-                    Data = Data or { }
-                    Data.Name = Data.Name or Data.name or Default
-                    return Data
+                -- scripts always build inside the FIRST page (never Settings)
+                local FirstPage = function()
+                    for _, Candidate in Window.Pages do
+                        if Candidate ~= SettingsPage then
+                            return Candidate
+                        end
+                    end
+                    error("no page found", 3)
                 end
 
-                -- SUB-TAB (left side list) -> holds sections
-                local WrapSub = function(Sub)
-                    local Obj = setmetatable({ }, {__index = Sub})
+                -- wraps a left-side tab: tab:Section(...) + element shortcuts
+                local WrapTab = function(Sub)
+                    local Tab = setmetatable({ }, {__index = Sub})
                     local Auto
 
-                    function Obj:Section(Data)
-                        Data = Norm(Data, "Section")
-                        local Section = Sub:Section(Data)
+                    function Tab:Section(Data)
+                        if type(Data) == "string" then Data = {Name = Data} end
+                        local Section = Sub:Section(Data or { })
                         TableInsert(Inst.Sections, Section)
                         return Section
                     end
 
-                    AddShortcuts(Obj, function()
-                        if not Auto then Auto = Obj:Section(Sub.Name) end
-                        return Auto
-                    end)
-                    return Obj
-                end
-
-                local AddSub = function(Page, Data)
-                    Data = Norm(Data, "SubTab")
-                    local Sub = Page:SubPage({
-                        Name = Data.Name,
-                        Text = Data.Text,
-                        Icon = ResolveIcon(Data.Icon),
-                        IconSize = Data.IconSize
-                    })
-                    if Data.AutoDepend == false then Sub.NoAutoDepend = true end
-                    TableInsert(Inst.SubPages, Sub)
-                    return WrapSub(Sub)
-                end
-
-                -- TAB (top icon bar) -> holds sub-tabs
-                local WrapPage = function(Page)
-                    local Obj = setmetatable({Page = Page}, {__index = Page})
-                    local Auto
-
-                    function Obj:SubTab(Data)
-                        return AddSub(Page, Data)
-                    end
-
-                    function Obj:Section(Data)
-                        if not Auto then Auto = Obj:SubTab(Page.ScriptName or "Main") end
-                        return Auto:Section(Data)
-                    end
-
                     for _, Kind in ELEMENTS do
-                        Obj[Kind] = function(_, ...)
-                            if not Auto then Auto = Obj:SubTab(Page.ScriptName or "Main") end
+                        Tab[Kind] = function(_, ...)
+                            if not Auto then Auto = Tab:Section(Sub.Name) end
                             return Auto[Kind](Auto, ...)
                         end
                     end
-                    return Obj
+                    return Tab
                 end
 
-                local FindPage = function(Target)
-                    local Page
-                    if type(Target) == "table" then
-                        if rawget(Target, "SubPages") then
-                            Page = Target
-                        else
-                            Page = rawget(Target, "Page")
-                        end
-                    elseif type(Target) == "number" then
-                        Page = Window.Pages[Target]
-                    elseif Target == nil then
-                        for _, Candidate in Window.Pages do
-                            if Candidate ~= SettingsPage then
-                                Page = Candidate
-                                break
-                            end
-                        end
-                    end
-                    if Page == SettingsPage then
-                        error("scripts cannot use the Settings page", 3)
-                    end
-                    if not Page then
-                        error("tab not found", 3)
-                    end
-                    return Page
-                end
-
-                -- UI:Tab("Name") or UI:Tab({Name, Icon})  -> NEW top tab
-                -- UI:Tab({Name, Page = 1})                -> old behaviour: sub-tab inside an existing tab
+                -- UI:Tab("Name") or UI:Tab({Name, Text, Icon, IconSize, AutoDepend})
                 UI.Tab = function(_, Data)
-                    Data = Norm(Data, "Tab")
-                    if Data.Page ~= nil then
-                        return AddSub(FindPage(Data.Page), Data)
-                    end
+                    if type(Data) == "string" then Data = {Name = Data} end
+                    Data = Data or { }
 
-                    local Page = Window:Page({
-                        Icon = ResolveIcon(Data.Icon),
-                        NoAutoIcon = true
+                    local Sub = FirstPage():SubPage({
+                        Name = Data.Name or Data.name or "Tab",
+                        Text = Data.Text or Data.text,
+                        Icon = ResolveIcon(Data.Icon or Data.icon),
+                        IconSize = Data.IconSize or Data.iconsize
                     })
-                    Page.ScriptName = Data.Name
-                    TableInsert(Inst.Pages, Page)
-                    return WrapPage(Page)
+                    if Data.AutoDepend == false then Sub.NoAutoDepend = true end
+                    TableInsert(Inst.SubPages, Sub)
+                    return WrapTab(Sub)
                 end
 
-                -- UI:SubTab("Name", 1) -> sub-tab inside an existing tab (number or tab object)
-                UI.SubTab = function(_, Data, Target)
-                    Data = Norm(Data, "SubTab")
-                    return AddSub(FindPage(Target or Data.Page), Data)
-                end
-
-                UI.GetTab = function(_, Target)
-                    return WrapPage(FindPage(Target))
-                end
-
-                local AutoTab
-                local GetAutoTab = function()
-                    if not AutoTab then
-                        AutoTab = UI:Tab({Name = Inst.Name})
-                    end
-                    return AutoTab
-                end
-
-                -- one shared auto section for UI:Toggle / UI:Button ...
-                local AutoSection
+                -- quick elements: UI:Toggle / UI:Button ... go in one automatic tab + section
+                local AutoTab, AutoSection
                 for _, Kind in ELEMENTS do
                     UI[Kind] = function(_, ...)
-                        if not AutoSection then AutoSection = GetAutoTab():Section(Inst.Name) end
+                        if not AutoTab then AutoTab = UI:Tab(Inst.Name) end
+                        if not AutoSection then AutoSection = AutoTab:Section(Inst.Name) end
                         return AutoSection[Kind](AutoSection, ...)
                     end
                 end
 
                 UI.Section = function(_, Data)
-                    return GetAutoTab():Section(Data)
+                    if not AutoTab then AutoTab = UI:Tab(Inst.Name) end
+                    return AutoTab:Section(Data)
                 end
 
                 return UI
@@ -8931,7 +8833,7 @@ local Library do
                     ClearAll()
                 end
 
-                local Inst = {Name = Name or "Script", Connections = { }, Cleanups = { }, SubPages = { }, Pages = { }, Sections = { }, Flags = { }}
+                local Inst = {Name = Name or "Script", Connections = { }, Cleanups = { }, SubPages = { }, Sections = { }, Flags = { }}
                 TableInsert(Running, Inst)
 
                 local Before = Snapshot()
