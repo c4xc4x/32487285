@@ -8356,6 +8356,7 @@ local Library do
 
     Library.CreateSettingsPage = function(self, Window, KeybindList, Watermark)
         local SettingsPage = Window:Page({Icon = "rbxassetid://124693018107383", NoAutoIcon = true})
+        SettingsPage.Items["Inactive"].Instance.LayoutOrder = 1000 -- script tabs go before Settings
 
         local TabIcons = {
             Menu = "rbxassetid://124693018107383",
@@ -8678,10 +8679,28 @@ local Library do
                 end
             end
 
+            local RemovePage = function(Page)
+                for _, Sub in table.clone(Page.SubPages) do pcall(RemoveSubPage, Sub) end
+                local WasActive = Page.Active
+                local Index = table.find(Window.Pages, Page)
+                if Index then
+                    table.remove(Window.Pages, Index)
+                end
+                Page.Items["Inactive"].Instance:Destroy()
+                Page.Items["PageContent"].Instance:Destroy()
+                Page.Items["SubPages"].Instance:Destroy()
+                if WasActive and Window.Pages[1] then
+                    for _, Other in Window.Pages do
+                        Other:Turn(Other == Window.Pages[1])
+                    end
+                end
+            end
+
             local Destroy = function(Inst)
                 for _, Function in Inst.Cleanups do pcall(Function) end
                 for _, Connection in Inst.Connections do pcall(function() Connection:Disconnect() end) end
                 for _, Sub in Inst.SubPages do pcall(RemoveSubPage, Sub) end
+                for _, Page in Inst.Pages do pcall(RemovePage, Page) end
                 for _, Section in Inst.Sections do pcall(function() Section.Items["Outline"].Instance:Destroy() end) end
                 for _, Flag in Inst.Flags do
                     Library.Flags[Flag] = nil
@@ -8699,80 +8718,151 @@ local Library do
                 end
             end
 
-            local FindPage = function(Target)
-                local Page
-                if type(Target) == "number" then
-                    Page = Window.Pages[Target]
-                elseif Target == nil then
-                    for _, Candidate in Window.Pages do
-                        if Candidate ~= SettingsPage then
-                            Page = Candidate
-                            break
-                        end
+            local ELEMENTS = {"Toggle", "Slider", "Dropdown", "Button", "Label", "Textbox", "Searchbox"}
+
+            -- gives any object the element shortcuts (obj:Button{...}) using one auto section
+            local AddShortcuts = function(Obj, GetSection)
+                for _, Kind in ELEMENTS do
+                    Obj[Kind] = function(_, ...)
+                        local Section = GetSection()
+                        return Section[Kind](Section, ...)
                     end
                 end
-                if Page == SettingsPage then
-                    error("scripts cannot use the Settings page", 3)
-                end
-                if not Page then
-                    error("page not found", 3)
-                end
-                return Page
             end
 
             local BuildUI = function(Inst)
                 local UI = { }
 
-                local WrapTab = function(Sub)
-                    local Tab = setmetatable({ }, {__index = Sub})
-                    function Tab:Section(SectionData)
-                        if type(SectionData) == "string" then SectionData = {Name = SectionData} end
-                        local Section = Sub:Section(SectionData or { })
+                local Norm = function(Data, Default)
+                    if type(Data) == "string" then Data = {Name = Data} end
+                    Data = Data or { }
+                    Data.Name = Data.Name or Data.name or Default
+                    return Data
+                end
+
+                -- SUB-TAB (left side list) -> holds sections
+                local WrapSub = function(Sub)
+                    local Obj = setmetatable({ }, {__index = Sub})
+                    local Auto
+
+                    function Obj:Section(Data)
+                        Data = Norm(Data, "Section")
+                        local Section = Sub:Section(Data)
                         TableInsert(Inst.Sections, Section)
                         return Section
                     end
-                    return Tab
+
+                    AddShortcuts(Obj, function()
+                        if not Auto then Auto = Obj:Section(Sub.Name) end
+                        return Auto
+                    end)
+                    return Obj
                 end
 
-                UI.Tab = function(_, Data)
-                    if type(Data) == "string" then Data = {Name = Data} end
-                    Data = Data or { }
-
-                    local Sub = FindPage(Data.Page):SubPage({
-                        Name = Data.Name or "Tab",
-                        Icon = ResolveIcon(Data.Icon)
+                local AddSub = function(Page, Data)
+                    Data = Norm(Data, "SubTab")
+                    local Sub = Page:SubPage({
+                        Name = Data.Name,
+                        Text = Data.Text,
+                        Icon = ResolveIcon(Data.Icon),
+                        IconSize = Data.IconSize
                     })
+                    if Data.AutoDepend == false then Sub.NoAutoDepend = true end
                     TableInsert(Inst.SubPages, Sub)
-                    return WrapTab(Sub)
+                    return WrapSub(Sub)
                 end
 
-                UI.GetTab = function(_, Name, PageTarget)
-                    for _, Sub in FindPage(PageTarget).SubPages do
-                        if Sub.Name == Name then
-                            return WrapTab(Sub)
+                -- TAB (top icon bar) -> holds sub-tabs
+                local WrapPage = function(Page)
+                    local Obj = setmetatable({Page = Page}, {__index = Page})
+                    local Auto
+
+                    function Obj:SubTab(Data)
+                        return AddSub(Page, Data)
+                    end
+
+                    function Obj:Section(Data)
+                        if not Auto then Auto = Obj:SubTab(Page.ScriptName or "Main") end
+                        return Auto:Section(Data)
+                    end
+
+                    for _, Kind in ELEMENTS do
+                        Obj[Kind] = function(_, ...)
+                            if not Auto then Auto = Obj:SubTab(Page.ScriptName or "Main") end
+                            return Auto[Kind](Auto, ...)
                         end
                     end
-                    return nil
+                    return Obj
                 end
 
-                local AutoTab, AutoSection
+                local FindPage = function(Target)
+                    local Page
+                    if type(Target) == "table" then
+                        if rawget(Target, "SubPages") then
+                            Page = Target
+                        else
+                            Page = rawget(Target, "Page")
+                        end
+                    elseif type(Target) == "number" then
+                        Page = Window.Pages[Target]
+                    elseif Target == nil then
+                        for _, Candidate in Window.Pages do
+                            if Candidate ~= SettingsPage then
+                                Page = Candidate
+                                break
+                            end
+                        end
+                    end
+                    if Page == SettingsPage then
+                        error("scripts cannot use the Settings page", 3)
+                    end
+                    if not Page then
+                        error("tab not found", 3)
+                    end
+                    return Page
+                end
+
+                -- UI:Tab("Name") or UI:Tab({Name, Icon})  -> NEW top tab
+                -- UI:Tab({Name, Page = 1})                -> old behaviour: sub-tab inside an existing tab
+                UI.Tab = function(_, Data)
+                    Data = Norm(Data, "Tab")
+                    if Data.Page ~= nil then
+                        return AddSub(FindPage(Data.Page), Data)
+                    end
+
+                    local Page = Window:Page({
+                        Icon = ResolveIcon(Data.Icon),
+                        NoAutoIcon = true
+                    })
+                    Page.ScriptName = Data.Name
+                    TableInsert(Inst.Pages, Page)
+                    return WrapPage(Page)
+                end
+
+                -- UI:SubTab("Name", 1) -> sub-tab inside an existing tab (number or tab object)
+                UI.SubTab = function(_, Data, Target)
+                    Data = Norm(Data, "SubTab")
+                    return AddSub(FindPage(Target or Data.Page), Data)
+                end
+
+                UI.GetTab = function(_, Target)
+                    return WrapPage(FindPage(Target))
+                end
+
+                local AutoTab
                 local GetAutoTab = function()
                     if not AutoTab then
                         AutoTab = UI:Tab({Name = Inst.Name})
                     end
                     return AutoTab
                 end
-                local GetAuto = function()
-                    if not AutoSection then
-                        AutoSection = GetAutoTab():Section(Inst.Name)
-                    end
-                    return AutoSection
-                end
 
-                for _, Kind in {"Toggle", "Slider", "Dropdown", "Button", "Label", "Textbox", "Searchbox"} do
+                -- one shared auto section for UI:Toggle / UI:Button ...
+                local AutoSection
+                for _, Kind in ELEMENTS do
                     UI[Kind] = function(_, ...)
-                        local Section = GetAuto()
-                        return Section[Kind](Section, ...)
+                        if not AutoSection then AutoSection = GetAutoTab():Section(Inst.Name) end
+                        return AutoSection[Kind](AutoSection, ...)
                     end
                 end
 
@@ -8790,6 +8880,9 @@ local Library do
                     Flags = Library.Flags,
                     Env = Library.LuaEnv,
                     Notify = Notify,
+                    Alert = function(Kind, Text, Duration)
+                        Library:Alert(Kind, Text, Duration)
+                    end,
 
                     Connect = function(Event, Function)
                         local Connection = Event:Connect(Function)
@@ -8838,7 +8931,7 @@ local Library do
                     ClearAll()
                 end
 
-                local Inst = {Name = Name or "Script", Connections = { }, Cleanups = { }, SubPages = { }, Sections = { }, Flags = { }}
+                local Inst = {Name = Name or "Script", Connections = { }, Cleanups = { }, SubPages = { }, Pages = { }, Sections = { }, Flags = { }}
                 TableInsert(Running, Inst)
 
                 local Before = Snapshot()
@@ -9081,7 +9174,7 @@ local Library do
                 TopImage = "rbxassetid://81680855285439",
                 BottomImage = "rbxassetid://81680855285439",
                 BorderColor3 = FromRGB(0, 0, 0),
-                ScrollBarThickness = 2,
+                ScrollBarThickness = 0, -- the custom slider below replaces the thin default bar
                 ScrollingDirection = Enum.ScrollingDirection.Y,
                 Size = UDim2New(1, 0, 1, 0),
                 BackgroundTransparency = 1,
@@ -9094,7 +9187,7 @@ local Library do
                 PaddingTop = UDimNew(0, 4),
                 PaddingBottom = UDimNew(0, 4),
                 PaddingLeft = UDimNew(0, 6),
-                PaddingRight = UDimNew(0, 6)
+                PaddingRight = UDimNew(0, 16)
             })
 
             local Input = Instances:Create("TextBox", {
@@ -9126,6 +9219,106 @@ local Library do
                 MinSize = Vector2New(0, 0)
             })
 
+            -- ===== editor slider (draggable bar to see all the code) =====
+            local SliderTrack = Instances:Create("Frame", {
+                Theme = {BackgroundColor3 = "Inline"},
+                Parent = Box.Instance,
+                Name = "\0",
+                ZIndex = 5,
+                BorderSizePixel = 0,
+                AnchorPoint = Vector2New(1, 0),
+                Position = UDim2New(1, -3, 0, 3),
+                Size = UDim2New(0, 8, 1, -6),
+                BackgroundColor3 = Library.Theme["Inline"]
+            })
+
+            Instances:Create("UIStroke", {
+                Theme = {Color = "Outline"},
+                Parent = SliderTrack.Instance,
+                Name = "\0",
+                Color = Library.Theme["Outline"],
+                ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            })
+
+            local SliderThumb = Instances:Create("Frame", {
+                Theme = {BackgroundColor3 = "Accent"},
+                Parent = SliderTrack.Instance,
+                Name = "\0",
+                ZIndex = 6,
+                BorderSizePixel = 0,
+                Position = UDim2New(0, 1, 0, 0),
+                Size = UDim2New(1, -2, 0, 24),
+                BackgroundColor3 = Library.Theme["Accent"]
+            })
+
+            local SliderDragging, SliderGrab = false, 0
+
+            local UpdateSlider = function()
+                local Canvas = Scroll.Instance.AbsoluteCanvasSize.Y
+                local View = Scroll.Instance.AbsoluteWindowSize.Y
+                local TrackH = SliderTrack.Instance.AbsoluteSize.Y
+
+                if Canvas <= View + 1 or TrackH <= 0 then
+                    SliderThumb.Instance.Visible = false
+                    return
+                end
+
+                local ThumbH = math.max(24, TrackH * View / Canvas)
+                local Max = Canvas - View
+                local Ratio = MathClamp(Scroll.Instance.CanvasPosition.Y / Max, 0, 1)
+
+                SliderThumb.Instance.Visible = true
+                SliderThumb.Instance.Size = UDim2New(1, -2, 0, ThumbH)
+                SliderThumb.Instance.Position = UDim2New(0, 1, 0, (TrackH - ThumbH) * Ratio)
+            end
+
+            local DragSlider = function(MouseY)
+                local Canvas = Scroll.Instance.AbsoluteCanvasSize.Y
+                local View = Scroll.Instance.AbsoluteWindowSize.Y
+                local TrackH = SliderTrack.Instance.AbsoluteSize.Y
+                local ThumbH = SliderThumb.Instance.AbsoluteSize.Y
+                local Free = TrackH - ThumbH
+                if Free <= 0 or Canvas <= View then
+                    return
+                end
+                local Top = MouseY - SliderTrack.Instance.AbsolutePosition.Y - SliderGrab
+                local Ratio = MathClamp(Top / Free, 0, 1)
+                Scroll.Instance.CanvasPosition = Vector2New(0, (Canvas - View) * Ratio)
+            end
+
+            Library:Connect(SliderTrack.Instance.InputBegan, function(Input_)
+                if Input_.UserInputType ~= Enum.UserInputType.MouseButton1 and Input_.UserInputType ~= Enum.UserInputType.Touch then
+                    return
+                end
+                SliderDragging = true
+                local ThumbY = SliderThumb.Instance.AbsolutePosition.Y
+                local ThumbH = SliderThumb.Instance.AbsoluteSize.Y
+                if Input_.Position.Y >= ThumbY and Input_.Position.Y <= ThumbY + ThumbH then
+                    SliderGrab = Input_.Position.Y - ThumbY
+                else
+                    SliderGrab = ThumbH / 2 -- clicking the track centres the thumb there
+                    DragSlider(Input_.Position.Y)
+                end
+            end)
+
+            Library:Connect(UserInputService.InputChanged, function(Input_)
+                if SliderDragging and (Input_.UserInputType == Enum.UserInputType.MouseMovement or Input_.UserInputType == Enum.UserInputType.Touch) then
+                    DragSlider(Input_.Position.Y)
+                end
+            end)
+
+            Library:Connect(UserInputService.InputEnded, function(Input_)
+                if Input_.UserInputType == Enum.UserInputType.MouseButton1 or Input_.UserInputType == Enum.UserInputType.Touch then
+                    SliderDragging = false
+                end
+            end)
+
+            Library:Connect(Scroll.Instance:GetPropertyChangedSignal("CanvasPosition"), UpdateSlider)
+            Library:Connect(Scroll.Instance:GetPropertyChangedSignal("AbsoluteCanvasSize"), UpdateSlider)
+            Library:Connect(Scroll.Instance:GetPropertyChangedSignal("AbsoluteWindowSize"), UpdateSlider)
+            Library:Connect(SliderTrack.Instance:GetPropertyChangedSignal("AbsoluteSize"), UpdateSlider)
+            task.defer(UpdateSlider)
+
             local FileList = Instances:Create("ScrollingFrame", {
                 Theme = {BackgroundColor3 = "Inline", ScrollBarImageColor3 = "Accent"},
                 Parent = Box.Instance,
@@ -9139,7 +9332,7 @@ local Library do
                 MidImage = "rbxassetid://81680855285439",
                 TopImage = "rbxassetid://81680855285439",
                 BottomImage = "rbxassetid://81680855285439",
-                ScrollBarThickness = 2,
+                ScrollBarThickness = 6,
                 BorderColor3 = FromRGB(0, 0, 0),
                 BorderSizePixel = 0,
                 Position = UDim2New(0, 6, 0, 6),
