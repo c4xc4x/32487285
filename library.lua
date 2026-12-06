@@ -384,7 +384,7 @@ local Library do
                 NewItem.Instance[Property] = Value
             end
 
-            local SizeDelta = Library.UIFontSizeDelta and Library.UIFontSizeDelta[Library.UIFontName] or 0
+            local SizeDelta = (Library.UIFontSizeDelta and Library.UIFontSizeDelta[Library.UIFontName] or 0) + (Library.UIFontExtraSize or 0)
             if SizeDelta ~= 0 and Library.MenuFont and NewItem.Properties.FontFace
                 and NewItem.Properties.FontFace.Family == Library.MenuFont.Family and NewItem.Instance.TextSize then
                 NewItem.Instance.TextSize = NewItem.Instance.TextSize + SizeDelta
@@ -1146,6 +1146,38 @@ local Library do
             end
 
             return true
+        end
+
+        Library.UIFontExtraSize = 0
+
+        Library.SetUIFontSize = function(self, Size)
+            local Extra = math.floor(Size + 0.5) - 12
+            local Delta = Extra - Library.UIFontExtraSize
+            Library.UIFontExtraSize = Extra
+
+            if Delta == 0 or not Library.Holder or not Library.MenuFont then
+                return
+            end
+
+            local Face0 = Library.MenuFont
+            for _, Holder in {Library.Holder, Library.UnusedHolder, Library.KeyListHolder} do
+                if not Holder then continue end
+
+                for _, Object in Holder.Instance:GetDescendants() do
+                    if Object:IsA("TextLabel") or Object:IsA("TextButton") or Object:IsA("TextBox") then
+                        local Face = Object.FontFace
+                        if Face.Family == Face0.Family and Face.Weight == Face0.Weight then
+                            Object.TextSize = math.max(8, Object.TextSize + Delta)
+                        end
+                    end
+                end
+            end
+
+            if Library.KeyList then
+                task.defer(function()
+                    Library.KeyList:UpdateSize()
+                end)
+            end
         end
     end
 
@@ -8432,6 +8464,19 @@ local Library do
                             Library:SetUIFont(Value)
                         end)
                     end})
+
+                    MenuSection:Slider({
+                        Name = "UI Font Size",
+                        Flag = "UI Font Size",
+                        Default = 12,
+                        Min = 8,
+                        Max = 18,
+                        Decimals = 1,
+                        Suffix = " px",
+                        Callback = function(Value)
+                            Library:SetUIFontSize(Value)
+                        end
+                    })
 
                     MenuSection:Button({Name = "Unload", Callback = function()
                         Library:Unload()
