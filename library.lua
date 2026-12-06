@@ -860,12 +860,12 @@ local Library do
             return Font.new(getcustomasset(FontPath))
         end
 
-        local Tahoma = CustomFont:New("Tahoma", 700, "normal", {
+        local Tahoma = CustomFont:New("Tahoma", 400, "normal", {
             Id = "Tahoma",
             Url = "https://github.com/i77lhm/storage/raw/refs/heads/main/fonts/tahoma_bold.ttf"
         })
 
-        local ProggyClean = CustomFont:New("ProggyClean", 200, "normal", {
+        local ProggyClean = CustomFont:New("ProggyClean", 400, "normal", {
             Id = "ProggyClean",
             Url = "https://github.com/i77lhm/storage/raw/refs/heads/main/fonts/ProggyClean.ttf"
         })
@@ -6132,9 +6132,8 @@ local Library do
                     Text = Section.Name,
                     ZIndex = 5,
                     TextXAlignment = Enum.TextXAlignment.Center,
-                    TextYAlignment = Enum.TextYAlignment.Top,
-                    AnchorPoint = Vector2New(0, 0),
-                    Position = UDim2New(0, 10, 0, -8),
+                    AnchorPoint = Vector2New(0, 0.5),
+                    Position = UDim2New(0, 10, 0, -1),
                     Size = UDim2New(0, 0, 0, 14),
                     AutomaticSize = Enum.AutomaticSize.X,
                     BorderSizePixel = 0,
