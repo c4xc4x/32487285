@@ -6522,6 +6522,7 @@ local Library do
                 Page = self.Page,
                 Section = self,
 
+                UIFont = Data.UIFont or false,
                 Name = Data.Name or Data.name or "Button",
                 Callback = Data.Callback or Data.callback or function() end
             }
@@ -6583,7 +6584,7 @@ local Library do
                     Theme = {TextColor3 = "Text"},
                     Parent = Items["Indicator"].Instance,
                     Name = "\0",
-                    FontFace = Library.SectionTitleFont,
+                    FontFace = Data.UIFont and Library.MenuFont or Library.SectionTitleFont,
                     TextColor3 = Library.Theme["Text"],
                     BorderColor3 = FromRGB(0, 0, 0),
                     Text = Button.Name,
@@ -6604,8 +6605,12 @@ local Library do
                     ValueLabel.AnchorPoint = Vector2New(0, 0)
                     ValueLabel.Position = UDim2New(0, 0, 0, 0)
                     ValueLabel.Size = UDim2New(1, 0, 1, 0)
-                    Library:PixelCenter(ValueLabel, 0)
-                    Library:Embolden(ValueLabel)
+                    if Button.UIFont then
+                        Library:PixelCenter(ValueLabel)
+                    else
+                        Library:PixelCenter(ValueLabel, 0)
+                        Library:Embolden(ValueLabel)
+                    end
                 end
 
                 Items["ButtonHolder"]:OnHover(function()
@@ -7585,7 +7590,7 @@ local Library do
                     BackgroundTransparency = 1,
                     Position = UDim2New(0, 1, 0, 1),
                     BorderColor3 = FromRGB(0, 0, 0),
-                    Size = UDim2New(1, 0, 0, AfterLabel and 12 or 20),
+                    Size = UDim2New(1, 0, 0, AfterLabel and 10 or 20),
                     BorderSizePixel = 0,
                     BackgroundColor3 = Library.Theme["Element"]
                 })
@@ -7600,7 +7605,7 @@ local Library do
                     Text = "",
                     ClipsDescendants = true,
                     Size = UDim2New(1, -25, 0, 20),
-                    Position = UDim2New(0, 17, 0, AfterLabel and -8 or 0),
+                    Position = UDim2New(0, 17, 0, AfterLabel and -20 or 0),
                     BorderSizePixel = 2,
                     PlaceholderColor3 = Library.Theme["Inactive Text"],
                     CursorPosition = -1,
@@ -8334,8 +8339,8 @@ local Library do
             Lua = "rbxassetid://86962395649126"
         }
 
-        local MenuSubPage = SettingsPage:SubPage({Name = "Menu", Icon = TabIcons.Menu, IconSize = 20})
-        local ConfigsSubPage = SettingsPage:SubPage({Name = "Configs", Icon = TabIcons.Configs, IconSize = 26})
+        local MenuSubPage = SettingsPage:SubPage({Name = "Menu", Icon = TabIcons.Menu, IconSize = 26})
+        local ConfigsSubPage = SettingsPage:SubPage({Name = "Configs", Icon = TabIcons.Configs, IconSize = 36})
         local LuaSubPage = SettingsPage:SubPage({Name = "Lua", Text = "Lua", TextSize = 16})
 
         MenuSubPage.NoAutoDepend = true
@@ -8435,48 +8440,10 @@ local Library do
                 })
 
                 Library.FinishMenu = function()
-                    MenuSection:Dropdown({Name = "Title Font", Flag = "Title Font", Items = Library.TitleFontNames, Default = "Tahoma Bold", Callback = function(Value)
-                        if type(Value) == "table" then
-                            Value = Value[1]
-                        end
-
-                        if type(Value) ~= "string" or Value == Library.TitleFontName then
-                            return
-                        end
-
-                        task.spawn(function()
-                            if Window and Window.SetTitleFont then
-                                Window:SetTitleFont(Value)
-                            end
-                        end)
-                    end})
-
-                    MenuSection:Dropdown({Name = "UI Font", Flag = "UI Font", Items = Library.UIFontNames, Default = "Monocraft", Callback = function(Value)
-                        if type(Value) == "table" then
-                            Value = Value[1]
-                        end
-
-                        if type(Value) ~= "string" or Value == Library.UIFontName then
-                            return
-                        end
-
-                        task.spawn(function()
-                            Library:SetUIFont(Value)
-                        end)
-                    end})
-
-                    MenuSection:Slider({
-                        Name = "UI Font Size",
-                        Flag = "UI Font Size",
-                        Default = 12,
-                        Min = 8,
-                        Max = 18,
-                        Decimals = 1,
-                        Suffix = " px",
-                        Callback = function(Value)
-                            Library:SetUIFontSize(Value)
-                        end
-                    })
+                    task.spawn(function()
+                        Library:SetUIFont("Pixel Arial")
+                        Library:SetUIFontSize(10)
+                    end)
 
                     MenuSection:Button({Name = "Unload", Callback = function()
                         Library:Unload()
