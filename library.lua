@@ -860,7 +860,7 @@ local Library do
             return Font.new(getcustomasset(FontPath))
         end
 
-        local Tahoma = CustomFont:New("Tahoma", 200, "normal", {
+        local Tahoma = CustomFont:New("Tahoma", 700, "normal", {
             Id = "Tahoma",
             Url = "https://github.com/i77lhm/storage/raw/refs/heads/main/fonts/tahoma_bold.ttf"
         })
@@ -903,7 +903,33 @@ local Library do
             return Stroke
         end
 
-        Library.SectionTitleFont = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Bold)
+        Library.UbuntuBoldFont = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Bold)
+        Library.SectionTitleFont = Tahoma
+
+        -- centers text on whole pixels (no half-pixel blur). YOffset nil = follow the UI font shift
+        Library.PixelCenter = function(self, Obj, YOffset)
+            Obj.TextXAlignment = Enum.TextXAlignment.Left
+            Obj.TextYAlignment = Enum.TextYAlignment.Top
+
+            local Pad = Instance.new("UIPadding")
+            Pad.Parent = Obj
+
+            local Update = function()
+                local Bounds, Size = Obj.TextBounds, Obj.AbsoluteSize
+                local Shift = YOffset
+                if Shift == nil then
+                    Shift = (Library.UIFontTextShift and Library.UIFontTextShift[Library.UIFontName] or 0) - 1
+                end
+                Pad.PaddingLeft = UDim.new(0, math.max(math.floor((Size.X - Bounds.X) / 2), 0))
+                Pad.PaddingTop = UDim.new(0, math.max(math.floor((Size.Y - Bounds.Y) / 2) + Shift, 0))
+            end
+
+            Obj:GetPropertyChangedSignal("AbsoluteSize"):Connect(Update)
+            Obj:GetPropertyChangedSignal("TextBounds"):Connect(Update)
+            Obj:GetPropertyChangedSignal("FontFace"):Connect(Update)
+            Obj:GetPropertyChangedSignal("Text"):Connect(Update)
+            Update()
+        end
 
         Library.TitleFontName = "Tahoma Bold"
         Library.TitleFontNames = { "Tahoma Bold", "Ubuntu Bold", "Ubuntu", "Proggy Clean", "Monocraft", "Pixel Arial", "Zekton" }
@@ -912,7 +938,7 @@ local Library do
             if Name == "Tahoma Bold" then
                 return Tahoma
             elseif Name == "Ubuntu Bold" then
-                return Library.SectionTitleFont
+                return Library.UbuntuBoldFont
             end
 
             return Library:GetUIFont(Name)
@@ -5902,7 +5928,7 @@ local Library do
                         AnchorPoint = Vector2New(0.5, 0.5),
                         Size = UDim2New(1, 0, 0, 20),
                         BackgroundTransparency = 1,
-                        Position = UDim2New(0.5, 0, 0.5, 1),
+                        Position = UDim2New(0.5, 0, 0.5, 0),
                         BorderSizePixel = 0,
                         BackgroundColor3 = FromRGB(255, 255, 255)
                     })  Items["Icon"]:AddToTheme({TextColor3 = function()
@@ -6106,8 +6132,9 @@ local Library do
                     Text = Section.Name,
                     ZIndex = 5,
                     TextXAlignment = Enum.TextXAlignment.Center,
-                    AnchorPoint = Vector2New(0, 0.5),
-                    Position = UDim2New(0, 10, 0, 0),
+                    TextYAlignment = Enum.TextYAlignment.Top,
+                    AnchorPoint = Vector2New(0, 0),
+                    Position = UDim2New(0, 10, 0, -8),
                     Size = UDim2New(0, 0, 0, 14),
                     AutomaticSize = Enum.AutomaticSize.X,
                     BorderSizePixel = 0,
@@ -6484,7 +6511,7 @@ local Library do
                     Theme = {TextColor3 = "Text"},
                     Parent = Items["Indicator"].Instance,
                     Name = "\0",
-                    FontFace = Library.MenuFont,
+                    FontFace = Library.SectionTitleFont,
                     TextColor3 = Library.Theme["Text"],
                     BorderColor3 = FromRGB(0, 0, 0),
                     Text = Button.Name,
@@ -6497,6 +6524,16 @@ local Library do
                     TextSize = 12,
                     BackgroundColor3 = FromRGB(255, 255, 255)
                 })
+
+                do
+                    local ValueLabel = Items["Value"].Instance
+                    Library.TextShiftObjects[ValueLabel] = nil
+                    ValueLabel.AutomaticSize = Enum.AutomaticSize.None
+                    ValueLabel.AnchorPoint = Vector2New(0, 0)
+                    ValueLabel.Position = UDim2New(0, 0, 0, 0)
+                    ValueLabel.Size = UDim2New(1, 0, 1, 0)
+                    Library:PixelCenter(ValueLabel, 0)
+                end
 
                 Items["ButtonHolder"]:OnHover(function()
                     Items["Indicator"]:Tween(nil, {BackgroundColor3 = Library.Theme["Hovered Element"]})
