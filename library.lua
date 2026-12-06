@@ -988,12 +988,9 @@ local Library do
             ["Pixel Arial"] = "https://github.com/smi9/UnnamedCheats/raw/refs/heads/main/PixelArial.TTF",
             ["Arial"] = "https://raw.githubusercontent.com/smi9/UnnamedCheats/refs/heads/main/Arial.ttf",
             ["Tahoma Bold"] = "https://github.com/i77lhm/storage/raw/refs/heads/main/fonts/tahoma_bold.ttf",
-            ["Tahoma Regular"] = {
-                "https://github.com/i77lhm/storage/raw/refs/heads/main/fonts/tahoma.ttf",
-                "https://github.com/fayvrit/Typeface/raw/refs/heads/main/Fonts/Tahoma.ttf"
-            }
+            ["Proggy Clean 2"] = "https://raw.githubusercontent.com/smi9/UnnamedCheats/refs/heads/main/ProggyClean.ttf"
         }
-        Library.UIFontNames = { "Proggy Clean", "Monocraft", "Zekton", "Pixel Arial", "Tahoma Bold", "Tahoma Regular", "Ubuntu" }
+        Library.UIFontNames = { "Proggy Clean", "Monocraft", "Zekton", "Pixel Arial", "Tahoma Bold", "Proggy Clean 2", "Ubuntu" }
 
         Library.UIFontLocal = { ["Zekton"] = true }
 
@@ -1083,22 +1080,9 @@ local Library do
                         error("font file not found: " .. TtfPath)
                     end
 
-                    local Raw
-                    for _, Candidate in type(Url) == "table" and Url or {Url} do
-                        local Got, Data = pcall(game.HttpGet, game, Candidate)
-                        if Got and type(Data) == "string" then
-                            if Library.UIFontBase64[Name] then
-                                Data = Base64Decode(Data)
-                            end
-                            local Head = Data:sub(1, 4)
-                            if Head == "\0\1\0\0" or Head == "OTTO" or Head == "true" then
-                                Raw = Data
-                                break
-                            end
-                        end
-                    end
-                    if not Raw then
-                        error("could not download font: " .. Name)
+                    local Raw = game:HttpGet(Url)
+                    if Library.UIFontBase64[Name] then
+                        Raw = Base64Decode(Raw)
                     end
                     writefile(TtfPath, Raw)
                 end
