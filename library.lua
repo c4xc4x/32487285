@@ -1587,7 +1587,6 @@ local Library do
                 if not Target then return end
 
                 Library.ColorClipboard = { Color = Target.Color, Alpha = Target.Alpha }
-                pcall(function() Library:Notification("color copied", 2, Library.Theme.Accent) end)
             end)
 
             local PasteLabel = AddButton("Paste color", function()
@@ -1599,7 +1598,6 @@ local Library do
                     Target:SetRainbow(false)
                 end
                 Target:Set(Clip.Color, Clip.Alpha)
-                pcall(function() Library:Notification("color pasted", 2, Library.Theme.Accent) end)
             end, function()
                 return Library.ColorClipboard ~= nil
             end)
