@@ -1007,12 +1007,13 @@ local Library do
 
         Library.ApplyTextShift = function(self, Object, Data)
             local Shift = Library.UIFontTextShift[Library.UIFontName] or 0
+            local Extra = Library.UITextExtraShift or 2
             local Position = Object.Position
-            local Scale, Offset = Data.Scale, Data.Offset + Shift
+            local Scale, Offset = Data.Scale, Data.Offset + Shift + Extra
 
             if Data.ScaleHack then
                 Scale = Shift > 0 and 0.5 or Data.Scale
-                Offset = Data.Offset
+                Offset = Data.Offset + Extra
             end
 
             Object.Position = UDim2New(Position.X.Scale, Position.X.Offset, Scale, Offset)
@@ -3053,8 +3054,8 @@ local Library do
                     Parent = Library.Holder.Instance,
                     Name = "\0",
                     AnchorPoint = Vector2New(0, 0.5),
-                    Position = UDim2New(0, 10, 0.62, 0),
-                    Size = UDim2New(0, 34, 0, 53),
+                    Position = UDim2New(0, 10, 0.5, 0),
+                    Size = UDim2New(0, 78, 0, 53),
                     BorderColor3 = FromRGB(0, 0, 0),
                     BorderSizePixel = 0,
                     ClipsDescendants = true,
@@ -3295,6 +3296,7 @@ local Library do
                     end)
                 end
 
+                if Count == 0 then Width = math.max(Width, 44) end
                 local TargetHeight = Count > 0 and (Y + 5) or 16
 
                 Items["Content"].Instance.Size = UDim2New(0, Width, 0, TargetHeight)
@@ -5113,7 +5115,7 @@ local Library do
         Library.Alert = function(self, Kind, Text, Duration)
             local Colors = {
                 targetted = Library.Theme.Accent,
-                untargetted = FromRGB(150, 150, 150),
+                untargetted = Library.Theme.Accent,
                 killed = FromRGB(120, 255, 120),
                 error = FromRGB(255, 70, 70)
             }
