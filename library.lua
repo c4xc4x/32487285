@@ -1,5 +1,5 @@
 if not LPH_OBFUSCATED then
-    -- Luraph macro shims (only run unobfuscated; removed when obfuscated)
+
     LPH_ATTRIBUTES = function(...) end
     ERROR_HANDLING = function(...) end
     PRESET = function(...) end
@@ -91,7 +91,6 @@ local Library do
 
         RainbowSpeed = 0.28,
 
-        -- everything lives in a single folder
         Folders = {
             Directory = "pchaxx13",
             Assets = "pchaxx13/assets",
@@ -233,7 +232,6 @@ local Library do
 
     Library.Theme = TableClone(Themes["Preset"])
 
-    -- the root first, then its subfolders
     for _, Value in { Library.Folders.Directory, Library.Folders.Assets, Library.Folders.Fonts, Library.Folders.Configs, Library.Folders.Scripts, Library.Folders.Data } do
         if not isfolder(Value) then
             makefolder(Value)
@@ -391,7 +389,6 @@ local Library do
                 NewItem.Instance.TextSize = NewItem.Instance.TextSize + SizeDelta
             end
 
-            -- textos con el "truco" de posicion (-2 px o 0.4167): su altura se corrige segun la fuente (ver UIFontTextShift)
             if (Class == "TextLabel" or Class == "TextButton" or Class == "TextBox")
                 and NewItem.Properties.FontFace and NewItem.Properties.Position and Library.ApplyTextShift
                 and Library.MenuFont and NewItem.Properties.FontFace == Library.MenuFont then
@@ -864,19 +861,18 @@ local Library do
             ["Tahoma Bold"] = "https://github.com/i77lhm/storage/raw/refs/heads/main/fonts/tahoma_bold.ttf"
         }
         Library.UIFontNames = { "Proggy Clean", "Monocraft", "Zekton", "Pixel Arial", "Tahoma Bold", "Ubuntu" }
-        -- fuentes que se cargan desde un archivo local (pchaxx13/fonts/Zekton.ttf) si no tienen URL
+
         Library.UIFontLocal = { ["Zekton"] = true }
-        -- fuentes cuyo archivo se descarga codificado en base64 (hay que decodificarlo antes de guardarlo como .ttf)
+
         Library.UIFontBase64 = { ["Monocraft"] = true }
-        -- ajuste de tamaño de texto por fuente (si Monocraft se ve grande/chico, cambia este numero: -1, 0, 1...)
+
         Library.UIFontSizeDelta = { ["Monocraft"] = -1 }
         Library.UIFontCache = {
             ["Proggy Clean"] = ProggyClean,
             ["Ubuntu"] = Font.fromEnum(Enum.Font.Ubuntu)
         }
         Library.UIFontName = "Proggy Clean"
-        -- pixeles que baja el texto de los elementos segun la fuente (Proggy Clean queda mas arriba que el checkbox sin esto)
-        -- si otra fuente se ve alta/baja, agrega aqui su numero: ["Monocraft"] = 1, etc.
+
         Library.UIFontTextShift = { ["Proggy Clean"] = 1 }
 
         Library.ApplyTextShift = function(self, Object, Data)
@@ -893,7 +889,7 @@ local Library do
         end
 
         local Base64Decode = function(Data)
-            -- 1) intentar el decoder nativo del executor
+
             local Native = (crypt and crypt.base64decode) or (crypt and crypt.base64 and crypt.base64.decode)
                 or base64decode or base64_decode or (base64 and base64.decode)
             if Native then
@@ -903,7 +899,6 @@ local Library do
                 end
             end
 
-            -- 2) fallback en Luau puro
             Data = Data:gsub("[^%w%+/=]", "")
             local Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
             local Lookup = { }
@@ -1160,7 +1155,7 @@ local Library do
     end
 
     Library.AddToTheme = function(self, Item, Properties)
-        -- acepta tanto el wrapper de la libreria como una Instance normal
+
         if typeof(Item) ~= "Instance" then
             Item = Item.Instance or Item
         end
@@ -2892,7 +2887,7 @@ local Library do
                     Parent = Library.Holder.Instance,
                     Name = "\0",
                     AnchorPoint = Vector2New(0, 0.5),
-                    Position = UDim2New(0, 10, 0.5, 0),
+                    Position = UDim2New(0, 10, 0.62, 0),
                     Size = UDim2New(0, 34, 0, 53),
                     BorderColor3 = FromRGB(0, 0, 0),
                     BorderSizePixel = 0,
@@ -2998,7 +2993,6 @@ local Library do
                     BackgroundColor3 = FromRGB(255, 255, 255)
                 })
 
-                -- titulo fijo: la lista siempre se ve, aunque no haya keybinds activos
                 Items["Title"] = Instances:Create("TextLabel", {
                     Theme = {TextColor3 = "Text"},
                     Parent = Items["Content"].Instance,
@@ -3006,7 +3000,8 @@ local Library do
                     FontFace = Library.MenuFont,
                     TextColor3 = Library.Theme["Text"],
                     BorderColor3 = FromRGB(0, 0, 0),
-                    Text = "Keybinds",
+                    Text = "",
+                    Visible = false,
                     TextSize = 12,
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
@@ -3018,7 +3013,6 @@ local Library do
                 })
             end
 
-            -- estilo "Widget": textos sueltos en el centro de la pantalla, un poco mas abajo
             Items["Widget"] = Instances:Create("Frame", {
                 Parent = Library.Holder.Instance,
                 Name = "\0",
@@ -3062,7 +3056,6 @@ local Library do
                 TweenService:Create(Object, KeybindTweenInfo, Goal):Play()
             end
 
-            -- el flag del toggle "Keybind List" manda; asi ningun otro script puede esconder la lista al cerrar el menu
             local IsEnabled = function()
                 local Flag = Library.Flags["Keybind List"]
                 if type(Flag) == "boolean" then
@@ -3092,7 +3085,6 @@ local Library do
 
                 KeybindList.ActiveCount = Active
 
-                -- misma logica que el Player Indicator: solo depende del toggle (nunca de si el menu esta abierto o cerrado)
                 local On = IsEnabled()
 
                 Widget.Visible = On and Style == "Widget"
@@ -3102,7 +3094,7 @@ local Library do
                 local Width = Title.TextBounds.X + 8
                 Title.Size = UDim2New(0, Title.TextBounds.X, 0, 14)
 
-                local Y = 24
+                local Y = 6
                 local Count = 0
 
                 for Index, Value in KeybindList.Keys do
@@ -3113,7 +3105,6 @@ local Library do
                         Row.Visible = true
                         Width = math.max(Width, Row.TextBounds.X + 8)
 
-                        -- fila nueva: empieza mas abajo, transparente, y sube a su lugar
                         if Value.Fresh then
                             Value.Fresh = false
                             Row.Position = UDim2New(0, 8, 0, Y + 12)
@@ -3131,7 +3122,6 @@ local Library do
                     end
                 end
 
-                -- si el texto aun no tiene medidas (la lista acababa de aparecer), medir otra vez en el siguiente frame
                 if Count > 0 and not Rechecked then
                     task.spawn(function()
                         RunService.RenderStepped:Wait()
@@ -3139,7 +3129,7 @@ local Library do
                     end)
                 end
 
-                local TargetHeight = Count > 0 and (Y + 5) or 30
+                local TargetHeight = Count > 0 and (Y + 5) or 16
 
                 Items["Content"].Instance.Size = UDim2New(0, Width, 0, TargetHeight)
 
@@ -3152,7 +3142,6 @@ local Library do
                 KeybindList:UpdateSize()
             end
 
-            -- cada frame se asegura de que la lista este donde y como toca (como el Player Indicator, no se cierra con el menu)
             local LastRefresh = 0
             Library:Connect(RunService.Heartbeat, function()
                 local List = Items["KeybindsList"].Instance
@@ -3178,7 +3167,6 @@ local Library do
                     Widget.Visible = WidgetOn
                 end
 
-                -- re-medir de vez en cuando por si el tamano se quedo mal
                 if NormalOn and os.clock() - LastRefresh > 1 then
                     LastRefresh = os.clock()
                     KeybindList:UpdateSize(true)
@@ -3212,7 +3200,6 @@ local Library do
                     BackgroundColor3 = FromRGB(255, 255, 255)
                 })
 
-                -- fila del estilo Widget (wrapper para que el layout no pelee con las animaciones)
                 local WidgetRow = Instances:Create("Frame", {
                     Parent = Items["Widget"].Instance,
                     Name = "\0",
@@ -3285,7 +3272,6 @@ local Library do
                         NewKeyText.Instance.TextTransparency = 1
                         NewKey.Fresh = true
 
-                        -- widget: fade in desde abajo + pop in
                         WidgetRow.Instance.Visible = true
                         WidgetText.Instance.Position = UDim2New(0, 0, 0, 14)
                         WidgetText.Instance.TextTransparency = 1
@@ -3301,14 +3287,13 @@ local Library do
 
                         KeybindList:UpdateSize()
                     else
-                        -- sale hacia abajo mientras se desvanece
+
                         NewKey.Fresh = false
                         Play(NewKeyText.Instance, {
                             Position = UDim2New(0, 8, 0, NewKeyText.Instance.Position.Y.Offset + 12),
                             TextTransparency = 1
                         })
 
-                        -- widget: fade out hacia abajo + pop out
                         TweenService:Create(WidgetText.Instance, WidgetOut, {
                             Position = UDim2New(0, 0, 0, 14),
                             TextTransparency = 1,
@@ -3637,14 +3622,9 @@ local Library do
             Preview.Font = Library.MenuFont
             Preview.TextSize = 12
 
-            -- limites en pantalla de lo que realmente se ve del personaje
-
-            -- box con las 4 lineas siempre visibles y el fill por dentro
-
             Preview.Wanted = false
             Preview.Shown = false
 
-            -- mete el preview dentro del menu (en un tab) en vez de la ventana flotante
             function Preview:Dock(Parent)
                 local Stage = Items["Stage"].Instance
                 local Canvas = Preview.Stage
@@ -3655,9 +3635,6 @@ local Library do
                 Stage.Position = UDim2New(0, 0, 0, 0)
                 Stage.Size = UDim2New(1, 0, 0, Canvas.Size.Y.Offset + 2)
 
-                -- el preview se queda a tamano real: escalarlo rompe la fuente
-
-                -- el panel flotante subia el ZIndex; dentro del menu se baja para no tapar popups
                 task.delay(0.25, function()
                     for _, Object in { Stage, table.unpack(Stage:GetDescendants()) } do
                         if Object:IsA("GuiObject") then
@@ -3701,18 +3678,17 @@ local Library do
                 Neutral = nil,
                 Friendly = FromRGB(110, 200, 255),
                 Enemy = FromRGB(255, 60, 60),
-                LocalPlayer = FromRGB(80, 110, 255)
+                Local = FromRGB(80, 110, 255)
             }
             local Options = { "Enemy", "Friendly", "Neutral" }
 
             local PrioOf = function(Plr)
                 if Plr == LocalPlayer then
-                    return "LocalPlayer"
+                    return "Local"
                 end
                 return Priority[Plr.UserId] or "Neutral"
             end
 
-            -- la lista es una seccion que se engancha en una tab con Attach
             local Items = { }
             Items["Holder"] = Instances:Create("Frame", {
                 Parent = Library.UnusedHolder.Instance,
@@ -3835,7 +3811,6 @@ local Library do
                 end
             })
 
-            -- info del jugador seleccionado con su icono al lado
             local InfoRow = Instance.new("Frame")
             InfoRow.BackgroundTransparency = 1
             InfoRow.Size = UDim2New(1, 0, 0, 52)
@@ -3904,8 +3879,8 @@ local Library do
                 Updating = true
                 pcall(function()
                     if Plr == LocalPlayer then
-                        PriorityDropdown:Refresh({"LocalPlayer"})
-                        PriorityDropdown:Set("LocalPlayer")
+                        PriorityDropdown:Refresh({"Local"})
+                        PriorityDropdown:Set("Local")
                     else
                         PriorityDropdown:Refresh(Options)
                         PriorityDropdown:Set(Plr and PrioOf(Plr) or "Neutral")
@@ -4071,7 +4046,6 @@ local Library do
                 end
             end
 
-            -- engancha la seccion en una pagina/subpagina (tab)
             function PlayerList:Attach(Target)
                 local Content = Target and Target.Items and Target.Items["PageContent"]
                 if not Content then
@@ -4092,8 +4066,6 @@ local Library do
                 FitSection()
                 PlayerList:Refresh()
             end
-
-            -- compat: abre la tab donde esta la lista
 
             Library:Connect(Players.PlayerAdded, function()
                 PlayerList:Refresh()
@@ -4498,8 +4470,6 @@ local Library do
                 end
                 Indicator:Apply()
             end
-
-            -- el lock manda; sin lock se muestra el target del silent aim
 
             function Indicator:SetVisibility(Bool)
                 Indicator.Enabled = Bool
@@ -5392,7 +5362,6 @@ local Library do
 
                 Items["Logo"].Instance.Text = ""
 
-                -- linea de acento bajo la barra del titulo para separarla del contenido
                 Items["TopLine"] = Instances:Create("Frame", {
                     Parent = Items["Top"].Instance,
                     Name = "\0",
@@ -5577,7 +5546,6 @@ local Library do
                     Debounce = false
                     Items["MainFrame"].Instance.Visible = Window.IsOpen
 
-                    -- el keybind list tiene que seguir visible con la UI cerrada
                     if Library.KeyList then
                         Library.KeyList:UpdateSize()
                     end
@@ -5975,7 +5943,6 @@ local Library do
                     BackgroundColor3 = FromRGB(255, 255, 255)
                 })
 
-                -- titulo mitad fuera / mitad dentro del borde de la seccion
                 Items["Text"] = Instances:Create("TextLabel", {
                     Parent = Items["Outline"].Instance,
                     Name = "\0",
@@ -7871,8 +7838,6 @@ local Library do
 
             local Refresh
 
-            -- pone en gris SOLO los textos cuando el elemento esta bloqueado y los restaura al desbloquear.
-            -- Los colores de sliders, dropdowns, checkboxes y fondos no se tocan.
             local DimText = function(State, Locked)
                 local Skip = { }
                 for _, Overlay in State.Overlays do
@@ -7899,8 +7864,6 @@ local Library do
                             end
 
                             local Goal = { }
-
-                            -- los textos mantienen su color (Theme "Text"); el bloqueo solo bloquea la interaccion
 
                             if next(Goal) then
                                 TweenService:Create(Object, Info, Goal):Play()
@@ -8063,9 +8026,6 @@ local Library do
                             end
                         end
 
-                        -- auto: los sliders/dropdowns/textboxes que van justo despues de un toggle dependen de ese toggle
-                        -- (se corta en el siguiente toggle, boton o label). Se puede apagar con AutoDepend = false
-                        -- en el elemento, con NoAutoDepend = true en la pagina, o con Library.AutoDepend = false
                         local Page = self.Page
                         local AutoAllowed = Library.AutoDepend ~= false
                             and not (type(Page) == "table" and Page.NoAutoDepend)
@@ -8091,8 +8051,6 @@ local Library do
     Library.CreateSettingsPage = function(self, Window, KeybindList, Watermark)
         local SettingsPage = Window:Page({Icon = "rbxassetid://124693018107383", NoAutoIcon = true})
 
-        -- tabs de la pagina Settings (en vez de paneles flotantes)
-        -- cambia los iconos aqui si quieres otros (rbxassetid://...)
         local TabIcons = {
             Menu = "rbxassetid://124693018107383",
             Configs = "rbxassetid://7992557358",
@@ -8107,7 +8065,6 @@ local Library do
         ConfigsSubPage.NoAutoDepend = true
         LuaSubPage.NoAutoDepend = true
 
-        -- abre la ventana y salta a una tab de Settings (lo usa el dock)
         local OpenSettingsTab = function(Sub)
             if not Window.IsOpen then
                 Window:SetOpen(true)
@@ -8120,7 +8077,6 @@ local Library do
             end
         end
 
-
         do
             local MenuSection = MenuSubPage:Section({Name = "Menu"}) do
                 Library.MenuSectionObj = MenuSection
@@ -8128,27 +8084,6 @@ local Library do
 
                 MenuSection:Toggle({Name = "Keybind List", Flag = "Keybind List", Default = true, Callback = function(Value)
                     KeybindList:SetVisibility(Value)
-                end})
-
-                MenuSection:Dropdown({Name = "Keybind List Style", Flag = "Keybind List Style", Items = {"Normal", "Widget"}, Default = "Normal", Callback = function(Value)
-                    if type(Value) == "table" then
-                        Value = Value[1]
-                    end
-                    KeybindList:SetStyle(Value)
-                end})
-
-                MenuSection:Dropdown({Name = "UI Font", Flag = "UI Font", Items = Library.UIFontNames, Default = Library.UIFontName, Callback = function(Value)
-                    if type(Value) == "table" then
-                        Value = Value[1]
-                    end
-
-                    if type(Value) ~= "string" or Value == Library.UIFontName then
-                        return
-                    end
-
-                    task.spawn(function()
-                        Library:SetUIFont(Value)
-                    end)
                 end})
 
                 MenuSection:Toggle({Name = "Watermark", Flag = "Watermark", Default = true, Callback = function(Value)
@@ -8222,9 +8157,25 @@ local Library do
                     end
                 })
 
-                MenuSection:Button({Name = "Unload", Callback = function()
-                    Library:Unload()
-                end})
+                Library.FinishMenu = function()
+                    MenuSection:Dropdown({Name = "UI Font", Flag = "UI Font", Items = Library.UIFontNames, Default = Library.UIFontName, Callback = function(Value)
+                        if type(Value) == "table" then
+                            Value = Value[1]
+                        end
+
+                        if type(Value) ~= "string" or Value == Library.UIFontName then
+                            return
+                        end
+
+                        task.spawn(function()
+                            Library:SetUIFont(Value)
+                        end)
+                    end})
+
+                    MenuSection:Button({Name = "Unload", Callback = function()
+                        Library:Unload()
+                    end})
+                end
             end
         end
 
@@ -9083,7 +9034,6 @@ local Library do
             Library:Connect(Scroll.Instance:GetPropertyChangedSignal("AbsoluteSize"), FitSection)
             Library:Connect(EditorSection.Items["Outline"].Instance:GetPropertyChangedSignal("AbsoluteSize"), FitSection)
 
-            -- compat: Library.LuaObj sigue existiendo, ahora solo abre la tab Lua
             local Lua = { }
 
             function Lua:Apply()
@@ -9105,7 +9055,6 @@ local Library do
             task.defer(FitSection)
         end
 
-        -- al cargar, los elementos que salen por defecto quedan juntos en una columna a la izquierda
         task.spawn(function()
             task.wait(0.4)
 
