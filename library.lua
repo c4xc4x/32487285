@@ -7940,15 +7940,6 @@ local Library do
                 local State = Element.DependencyState
                 local Locked = State.Forced
 
-                if not Locked then
-                    for Parent in State.Parents do
-                        if not IsActive(Parent) then
-                            Locked = true
-                            break
-                        end
-                    end
-                end
-
                 if State.Locked ~= Locked then
                     State.Locked = Locked
                     for _, Overlay in State.Overlays do
