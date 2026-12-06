@@ -5613,7 +5613,7 @@ local Library do
                     AnchorPoint = Vector2New(0.5, 0.5),
                     Position = UDim2New(0.5, 0, 0.5, 0),
                     BackgroundTransparency = 1,
-                    Size = UDim2New(0, 16, 0, 16),
+                    Size = UDim2New(0, 20, 0, 20),
                     BorderSizePixel = 0,
                     BackgroundColor3 = FromRGB(255, 255, 255)
                 })  Items["Icon"]:AddToTheme({ImageColor3 = function()
@@ -7060,7 +7060,7 @@ local Library do
                         OptionData:Toggle("Active")
                     end
 
-                    Items["Value"].Instance.Text = TableConcat(Option, ", ")
+                    Items["Value"].Instance.Text = #Option > 0 and TableConcat(Option, ", ") or "--"
                 else
                     if not Dropdown.Options[Option] then
                         return
@@ -8100,8 +8100,8 @@ local Library do
             Lua = "rbxassetid://86962395649126"
         }
 
-        local MenuSubPage = SettingsPage:SubPage({Name = "Menu", Icon = TabIcons.Menu, IconSize = 26})
-        local ConfigsSubPage = SettingsPage:SubPage({Name = "Configs", Icon = TabIcons.Configs, IconSize = 26})
+        local MenuSubPage = SettingsPage:SubPage({Name = "Menu", Icon = TabIcons.Menu, IconSize = 34})
+        local ConfigsSubPage = SettingsPage:SubPage({Name = "Configs", Icon = TabIcons.Configs, IconSize = 34})
         local LuaSubPage = SettingsPage:SubPage({Name = "Lua", Text = "Lua", TextSize = 18})
 
         MenuSubPage.NoAutoDepend = true
@@ -8742,6 +8742,7 @@ local Library do
             local UnloadButton = MakeButton("Unload", function() end)
             local SaveButton = MakeButton("Save", function() end)
             local RefreshButton = MakeButton("Refresh", function() end)
+            local ClearButton = MakeButton("Clear", function() end)
 
             local StatusLabel = Instances:Create("TextLabel", {
                 Theme = {TextColor3 = "Inactive Text"},
@@ -8750,7 +8751,8 @@ local Library do
                 FontFace = Library.MenuFont,
                 TextColor3 = Library.Theme["Inactive Text"],
                 BorderColor3 = FromRGB(0, 0, 0),
-                Text = "Unloaded",
+                Text = "",
+                Visible = false,
                 Size = UDim2New(0, 0, 1, 0),
                 AutomaticSize = Enum.AutomaticSize.X,
                 BackgroundTransparency = 1,
@@ -9044,6 +9046,10 @@ local Library do
                 RefreshFiles()
                 SetStatus(Loaded)
                 Notify("saved " .. Current .. ".lua", 3)
+            end)
+
+            ClearButton:Connect("MouseButton1Click", function()
+                Input.Instance.Text = ""
             end)
 
             RefreshButton:Connect("MouseButton1Click", function()
