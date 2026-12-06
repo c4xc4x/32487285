@@ -1003,7 +1003,7 @@ local Library do
         }
         Library.UIFontName = "Proggy Clean"
 
-        Library.UIFontTextShift = { ["Proggy Clean"] = 1, ["Ubuntu"] = 1 }
+        Library.UIFontTextShift = { ["Proggy Clean"] = 1, ["Ubuntu"] = 1, ["Pixel Arial"] = 1 }
 
         Library.ApplyTextShift = function(self, Object, Data)
             local Shift = Library.UIFontTextShift[Library.UIFontName] or 0
@@ -8339,8 +8339,8 @@ local Library do
             Lua = "rbxassetid://86962395649126"
         }
 
-        local MenuSubPage = SettingsPage:SubPage({Name = "Menu", Icon = TabIcons.Menu, IconSize = 26})
-        local ConfigsSubPage = SettingsPage:SubPage({Name = "Configs", Icon = TabIcons.Configs, IconSize = 36})
+        local MenuSubPage = SettingsPage:SubPage({Name = "Menu", Icon = TabIcons.Menu, IconSize = 34})
+        local ConfigsSubPage = SettingsPage:SubPage({Name = "Configs", Icon = TabIcons.Configs, IconSize = 50})
         local LuaSubPage = SettingsPage:SubPage({Name = "Lua", Text = "Lua", TextSize = 16})
 
         MenuSubPage.NoAutoDepend = true
