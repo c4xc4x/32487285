@@ -5608,8 +5608,11 @@ local Library do
                     ImageColor3 = Library.Theme["Inactive Text"],
                     BorderColor3 = FromRGB(0, 0, 0),
                     Image = Page.Icon,
+                    ScaleType = Enum.ScaleType.Fit,
+                    AnchorPoint = Vector2New(0.5, 0.5),
+                    Position = UDim2New(0.5, 0, 0.5, 0),
                     BackgroundTransparency = 1,
-                    Size = UDim2New(1, 0, 1, 0),
+                    Size = UDim2New(0, 16, 0, 16),
                     BorderSizePixel = 0,
                     BackgroundColor3 = FromRGB(255, 255, 255)
                 })  Items["Icon"]:AddToTheme({ImageColor3 = function()
@@ -5711,6 +5714,8 @@ local Library do
                 Page = self,
 
                 Name = Data.Name or Data.name or "SubPage",
+                Text = Data.Text or Data.text,
+                IconSize = Data.IconSize or Data.iconsize or 18,
                 Icon = Data.Icon or Data.icon or Library.SubIcons[#self.SubPages + 1] or "rbxassetid://86962395649126",
                 Items = { },
                 Active = false
@@ -5758,22 +5763,45 @@ local Library do
                     BackgroundColor3 = FromRGB(110, 97, 161)
                 })  Items["Accent2"]:AddToTheme({BackgroundColor3 = "Dark Accent"})
 
-                Items["Icon"] = Instances:Create("ImageLabel", {
-                    Parent = Items["Inactive"].Instance,
-                    Name = "\0",
-                    ImageColor3 = Library.Theme["Inactive Text"],
-                    ScaleType = Enum.ScaleType.Fit,
-                    BorderColor3 = FromRGB(0, 0, 0),
-                    Image = Page.Icon,
-                    AnchorPoint = Vector2New(0.5, 0.5),
-                    Size = UDim2New(0, 18, 0, 18),
-                    BackgroundTransparency = 1,
-                    Position = UDim2New(0.5, 0, 0.5, 0),
-                    BorderSizePixel = 0,
-                    BackgroundColor3 = FromRGB(255, 255, 255)
-                })  Items["Icon"]:AddToTheme({ImageColor3 = function()
-                    return Library.Theme["Inactive Text"]
-                end})
+                local ColorProp = Page.Text and "TextColor3" or "ImageColor3"
+                Page.ColorProp = ColorProp
+
+                if Page.Text then
+                    Items["Icon"] = Instances:Create("TextLabel", {
+                        Parent = Items["Inactive"].Instance,
+                        Name = "\0",
+                        FontFace = Library.MenuFont,
+                        Text = Page.Text,
+                        TextSize = Data.TextSize or 16,
+                        TextColor3 = Library.Theme["Inactive Text"],
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        AnchorPoint = Vector2New(0.5, 0.5),
+                        Size = UDim2New(1, 0, 0, 20),
+                        BackgroundTransparency = 1,
+                        Position = UDim2New(0.5, 0, 0.5, 0),
+                        BorderSizePixel = 0,
+                        BackgroundColor3 = FromRGB(255, 255, 255)
+                    })  Items["Icon"]:AddToTheme({TextColor3 = function()
+                        return Library.Theme["Inactive Text"]
+                    end})
+                else
+                    Items["Icon"] = Instances:Create("ImageLabel", {
+                        Parent = Items["Inactive"].Instance,
+                        Name = "\0",
+                        ImageColor3 = Library.Theme["Inactive Text"],
+                        ScaleType = Enum.ScaleType.Fit,
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        Image = Page.Icon,
+                        AnchorPoint = Vector2New(0.5, 0.5),
+                        Size = UDim2New(0, Page.IconSize, 0, Page.IconSize),
+                        BackgroundTransparency = 1,
+                        Position = UDim2New(0.5, 0, 0.5, 0),
+                        BorderSizePixel = 0,
+                        BackgroundColor3 = FromRGB(255, 255, 255)
+                    })  Items["Icon"]:AddToTheme({ImageColor3 = function()
+                        return Library.Theme["Inactive Text"]
+                    end})
+                end
 
                 Items["Background"] = Instances:Create("Frame", {
                     Theme = {BackgroundColor3 = "Hovered Element"},
@@ -5837,6 +5865,8 @@ local Library do
 
             local Debounce = false
 
+            local ColorProp = Page.ColorProp
+
             function Page:Turn(Bool)
                 local Was = Page.Active
                 Page.Active = Bool
@@ -5849,16 +5879,16 @@ local Library do
                 end
 
                 if Page.Active then
-                    Items["Icon"]:ChangeItemTheme({ImageColor3 = "Accent"})
-                    Items["Icon"]:Tween(nil, {ImageColor3 = Library.Theme.Accent})
+                    Items["Icon"]:ChangeItemTheme({[ColorProp] = "Accent"})
+                    Items["Icon"]:Tween(nil, {[ColorProp] = Library.Theme.Accent})
                     Items["Accent1"]:Tween(TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {BackgroundTransparency = 0, Size = UDim2New(0, 1, 1, 0)})
                     Items["Accent2"]:Tween(TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {BackgroundTransparency = 0, Size = UDim2New(0, 1, 1, 0)})
                     Items["Background"]:Tween(nil, {BackgroundTransparency = 0})
                 else
-                    Items["Icon"]:ChangeItemTheme({ImageColor3 = function()
+                    Items["Icon"]:ChangeItemTheme({[ColorProp] = function()
                         return Library.Theme["Inactive Text"]
                     end})
-                    Items["Icon"]:Tween(nil, {ImageColor3 = Library.Theme["Inactive Text"]})
+                    Items["Icon"]:Tween(nil, {[ColorProp] = Library.Theme["Inactive Text"]})
                     Items["Accent1"]:Tween(TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {BackgroundTransparency = 1, Size = UDim2New(0, 1, 0, 0)})
                     Items["Accent2"]:Tween(TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {BackgroundTransparency = 1, Size = UDim2New(0, 1, 0, 0)})
                     Items["Background"]:Tween(nil, {BackgroundTransparency = 1})
@@ -8057,9 +8087,9 @@ local Library do
             Lua = "rbxassetid://86962395649126"
         }
 
-        local MenuSubPage = SettingsPage:SubPage({Name = "Menu", Icon = TabIcons.Menu})
-        local ConfigsSubPage = SettingsPage:SubPage({Name = "Configs", Icon = TabIcons.Configs})
-        local LuaSubPage = SettingsPage:SubPage({Name = "Lua", Icon = TabIcons.Lua})
+        local MenuSubPage = SettingsPage:SubPage({Name = "Menu", Icon = TabIcons.Menu, IconSize = 26})
+        local ConfigsSubPage = SettingsPage:SubPage({Name = "Configs", Icon = TabIcons.Configs, IconSize = 26})
+        local LuaSubPage = SettingsPage:SubPage({Name = "Lua", Text = "Lua", TextSize = 18})
 
         MenuSubPage.NoAutoDepend = true
         ConfigsSubPage.NoAutoDepend = true
@@ -8158,7 +8188,7 @@ local Library do
                 })
 
                 Library.FinishMenu = function()
-                    MenuSection:Dropdown({Name = "UI Font", Flag = "UI Font", Items = Library.UIFontNames, Default = Library.UIFontName, Callback = function(Value)
+                    MenuSection:Dropdown({Name = "UI Font", Flag = "UI Font", Items = Library.UIFontNames, Default = "Monocraft", Callback = function(Value)
                         if type(Value) == "table" then
                             Value = Value[1]
                         end
