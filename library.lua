@@ -854,6 +854,21 @@ local Library do
         Library.MenuFont = ProggyClean
         Library.TitleFont = Tahoma
 
+        Library.SectionTitleFont = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Bold)
+
+        Library.TitleFontName = "Tahoma Bold"
+        Library.TitleFontNames = { "Tahoma Bold", "Ubuntu Bold", "Ubuntu", "Proggy Clean", "Monocraft", "Pixel Arial", "Zekton" }
+
+        Library.GetTitleFont = function(self, Name)
+            if Name == "Tahoma Bold" then
+                return Tahoma
+            elseif Name == "Ubuntu Bold" then
+                return Library.SectionTitleFont
+            end
+
+            return Library:GetUIFont(Name)
+        end
+
         Library.UIFontUrls = {
             ["Monocraft"] = "https://raw.githubusercontent.com/smi9/UnnamedCheats/refs/heads/main/Monocraft",
             ["Smallest Pixel-7"] = "https://github.com/i77lhm/storage/raw/refs/heads/main/fonts/smallest_pixel-7.ttf",
@@ -2881,6 +2896,10 @@ local Library do
         Library.KeybindList = function(self)
             local KeybindList = { Keys = { } }
             Library.KeyList = KeybindList
+
+            -- FIX: these were never declared, so Style was nil and the list was never visible
+            local Style, Enabled = "Normal", true
+            KeybindList.Style = Style
 
             local Items = { } do
                 Items["KeybindsList"] = Instances:Create("Frame", {
@@ -5474,6 +5493,43 @@ local Library do
                     Letters[Index] = {Instance = NewLetter.Instance, X = LetterX}
                 end
 
+                Window.TitleLetters = Letters
+
+                function Window:SetTitleFont(Name)
+                    local NewFont = Library:GetTitleFont(Name)
+                    if not NewFont then
+                        return false
+                    end
+
+                    Library.TitleFontName = Name
+
+                    local NewSize = 13 + (Library.UIFontSizeDelta[Name] or 0)
+                    for _, Value in Letters do
+                        Value.Instance.FontFace = NewFont
+                        Value.Instance.TextSize = NewSize
+                        Value.Instance.AutomaticSize = Enum.AutomaticSize.X
+                    end
+
+                    task.spawn(function()
+                        task.wait(0.15)
+
+                        local CursorX = OffsetX
+                        for _, Value in Letters do
+                            local Width = Value.Instance.TextBounds.X
+                            if Width <= 0 then
+                                Width = LetterWidth
+                            end
+
+                            Value.Instance.AutomaticSize = Enum.AutomaticSize.None
+                            Value.Instance.Size = UDim2New(0, Width, 0, 16)
+                            Value.X = CursorX
+                            CursorX += Width + 1
+                        end
+                    end)
+
+                    return true
+                end
+
                 Library:Connect(RunService.RenderStepped, function()
                     LPH_ATTRIBUTES(VM(NONE))
                     if not Items["MainFrame"].Instance.Visible then
@@ -5977,7 +6033,7 @@ local Library do
                 Items["Text"] = Instances:Create("TextLabel", {
                     Parent = Items["Outline"].Instance,
                     Name = "\0",
-                    FontFace = Library.MenuFont,
+                    FontFace = Library.SectionTitleFont,
                     TextColor3 = Library.Theme["Text"],
                     BorderColor3 = FromRGB(0, 0, 0),
                     Text = Section.Name,
@@ -8100,9 +8156,9 @@ local Library do
             Lua = "rbxassetid://86962395649126"
         }
 
-        local MenuSubPage = SettingsPage:SubPage({Name = "Menu", Icon = TabIcons.Menu, IconSize = 34})
-        local ConfigsSubPage = SettingsPage:SubPage({Name = "Configs", Icon = TabIcons.Configs, IconSize = 34})
-        local LuaSubPage = SettingsPage:SubPage({Name = "Lua", Text = "Lua", TextSize = 18})
+        local MenuSubPage = SettingsPage:SubPage({Name = "Menu", Icon = TabIcons.Menu, IconSize = 16})
+        local ConfigsSubPage = SettingsPage:SubPage({Name = "Configs", Icon = TabIcons.Configs, IconSize = 22})
+        local LuaSubPage = SettingsPage:SubPage({Name = "Lua", Text = "Lua", TextSize = 13})
 
         MenuSubPage.NoAutoDepend = true
         ConfigsSubPage.NoAutoDepend = true
@@ -8201,6 +8257,22 @@ local Library do
                 })
 
                 Library.FinishMenu = function()
+                    MenuSection:Dropdown({Name = "Title Font", Flag = "Title Font", Items = Library.TitleFontNames, Default = "Tahoma Bold", Callback = function(Value)
+                        if type(Value) == "table" then
+                            Value = Value[1]
+                        end
+
+                        if type(Value) ~= "string" or Value == Library.TitleFontName then
+                            return
+                        end
+
+                        task.spawn(function()
+                            if Window and Window.SetTitleFont then
+                                Window:SetTitleFont(Value)
+                            end
+                        end)
+                    end})
+
                     MenuSection:Dropdown({Name = "UI Font", Flag = "UI Font", Items = Library.UIFontNames, Default = "Monocraft", Callback = function(Value)
                         if type(Value) == "table" then
                             Value = Value[1]
