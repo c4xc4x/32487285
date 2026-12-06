@@ -5114,10 +5114,13 @@ local Library do
         Library.Hotbar = Library.InventoryViewer
 
         Library.Alert = function(self, Kind, Text, Duration)
+            if Kind == "killed" then
+                return -- "killed" alerts were removed
+            end
+
             local Colors = {
                 targetted = Library.Theme.Accent,
                 untargetted = Library.Theme.Accent,
-                killed = FromRGB(120, 255, 120),
                 error = FromRGB(255, 70, 70)
             }
 
@@ -6525,7 +6528,7 @@ local Library do
                 Page = self.Page,
                 Section = self,
 
-                UIFont = Data.UIFont or false,
+                UIFont = Data.UIFont ~= false,
                 Name = Data.Name or Data.name or "Button",
                 Callback = Data.Callback or Data.callback or function() end
             }
@@ -6587,7 +6590,7 @@ local Library do
                     Theme = {TextColor3 = "Text"},
                     Parent = Items["Indicator"].Instance,
                     Name = "\0",
-                    FontFace = Data.UIFont and Library.MenuFont or Library.SectionTitleFont,
+                    FontFace = Button.UIFont and Library.MenuFont or Library.SectionTitleFont,
                     TextColor3 = Library.Theme["Text"],
                     BorderColor3 = FromRGB(0, 0, 0),
                     Text = Button.Name,
@@ -6748,7 +6751,7 @@ local Library do
                     Text = "",
                     AnchorPoint = Vector2New(1, 0),
                     Size = UDim2New(0, 0, 0, 13),
-                    Position = UDim2New(1, -8, 0, -2),
+                    Position = UDim2New(1, -12, 0, -2),
                     BackgroundTransparency = 1,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     BorderSizePixel = 0,
@@ -6769,7 +6772,7 @@ local Library do
             do
                 local ValueLabel = Items["Value"].Instance
                 local Update = FitText(Items["Text"], Items["Slider"].Instance, 17, function()
-                    return ValueLabel.AbsoluteSize.X + 14
+                    return ValueLabel.AbsoluteSize.X + 18
                 end)
 
                 Library:Connect(ValueLabel:GetPropertyChangedSignal("AbsoluteSize"), Update)
