@@ -408,6 +408,33 @@ local Library do
                 Library:AddToTheme(NewItem, NewItem.Properties.Theme)
             end
 
+            if Class == "TextLabel" or Class == "TextButton" or Class == "TextBox" then
+                local Inst = NewItem.Instance
+                local StrokeTransparency = NewItem.Properties.TextStrokeTransparency
+                if StrokeTransparency and StrokeTransparency < 1 and Library.AddTextOutline then
+                    Library:AddTextOutline(Inst, StrokeTransparency)
+                end
+
+                -- keep text on whole pixels so it never renders blurry
+                local Snapping = false
+                Inst:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
+                    if Snapping then return end
+                    local Parent = Inst.Parent
+                    if not Parent or Parent:FindFirstChildOfClass("UIListLayout") or Parent:FindFirstChildOfClass("UIGridLayout") then
+                        return
+                    end
+
+                    local Abs = Inst.AbsolutePosition
+                    local DX, DY = MathFloor(Abs.X + 0.5) - Abs.X, MathFloor(Abs.Y + 0.5) - Abs.Y
+                    if DX > 0.001 or DX < -0.001 or DY > 0.001 or DY < -0.001 then
+                        Snapping = true
+                        local Pos = Inst.Position
+                        Inst.Position = UDim2.new(Pos.X.Scale, Pos.X.Offset + DX, Pos.Y.Scale, Pos.Y.Offset + DY)
+                        Snapping = false
+                    end
+                end)
+            end
+
             return NewItem
         end
 
@@ -854,6 +881,28 @@ local Library do
         Library.MenuFont = ProggyClean
         Library.TitleFont = Tahoma
 
+        Library.TextOutlines = setmetatable({ }, {__mode = "k"})
+
+        Library.AddTextOutline = function(self, Label, Transparency)
+            Transparency = Transparency or 0.35
+            Label.TextStrokeTransparency = 1
+
+            local Stroke = Library.TextOutlines[Label]
+            if not Stroke or not Stroke.Parent then
+                Stroke = Instance.new("UIStroke")
+                Stroke.Name = "\0"
+                Stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+                Stroke.LineJoinMode = Enum.LineJoinMode.Miter
+                Stroke.Thickness = 1
+                Stroke.Color = Color3.fromRGB(0, 0, 0)
+                Stroke.Parent = Label
+                Library.TextOutlines[Label] = Stroke
+            end
+
+            Stroke.Transparency = Transparency
+            return Stroke
+        end
+
         Library.SectionTitleFont = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Bold)
 
         Library.TitleFontName = "Tahoma Bold"
@@ -889,7 +938,7 @@ local Library do
         }
         Library.UIFontName = "Proggy Clean"
 
-        Library.UIFontTextShift = { ["Proggy Clean"] = 1 }
+        Library.UIFontTextShift = { ["Proggy Clean"] = 1, ["Ubuntu"] = 1 }
 
         Library.ApplyTextShift = function(self, Object, Data)
             local Shift = Library.UIFontTextShift[Library.UIFontName] or 0
@@ -1543,7 +1592,7 @@ local Library do
                     BorderColor3 = FromRGB(0, 0, 0),
                     Text = "",
                     AutoButtonColor = false,
-                    Size = UDim2New(0, 20, 0, 10),
+                    Size = UDim2New(0, 20, 0, 11),
                     TextSize = 12,
                     BackgroundColor3 = FromRGB(255, 255, 255)
                 })
@@ -3295,14 +3344,14 @@ local Library do
                         WidgetRow.Instance.Visible = true
                         WidgetText.Instance.Position = UDim2New(0, 0, 0, 14)
                         WidgetText.Instance.TextTransparency = 1
-                        WidgetText.Instance.TextStrokeTransparency = 1
+                        Library:AddTextOutline(WidgetText.Instance, 1)
                         WidgetScale.Instance.Scale = 0.8
 
                         TweenService:Create(WidgetText.Instance, WidgetIn, {
                             Position = UDim2New(0, 0, 0, 0),
-                            TextTransparency = 0,
-                            TextStrokeTransparency = 0.6
+                            TextTransparency = 0
                         }):Play()
+                        TweenService:Create(Library:AddTextOutline(WidgetText.Instance, 1), WidgetIn, {Transparency = 0.6}):Play()
                         TweenService:Create(WidgetScale.Instance, WidgetPopIn, {Scale = 1}):Play()
 
                         KeybindList:UpdateSize()
@@ -3316,9 +3365,9 @@ local Library do
 
                         TweenService:Create(WidgetText.Instance, WidgetOut, {
                             Position = UDim2New(0, 0, 0, 14),
-                            TextTransparency = 1,
-                            TextStrokeTransparency = 1
+                            TextTransparency = 1
                         }):Play()
+                        TweenService:Create(Library:AddTextOutline(WidgetText.Instance, 1), WidgetOut, {Transparency = 1}):Play()
                         TweenService:Create(WidgetScale.Instance, WidgetPopOut, {Scale = 0.8}):Play()
 
                         KeybindList:UpdateSize()
@@ -3349,8 +3398,7 @@ local Library do
         Library.OutlineTexts = function(self, Root)
             for _, Object in Root:GetDescendants() do
                 if Object:IsA("TextLabel") then
-                    Object.TextStrokeColor3 = FromRGB(0, 0, 0)
-                    Object.TextStrokeTransparency = 0.35
+                    Library:AddTextOutline(Object, 0.35)
                 end
             end
         end
@@ -5291,6 +5339,23 @@ local Library do
                 Items["MainFrame"]:MakeDraggable()
                 Items["MainFrame"]:MakeResizeable(Vector2New(620, 400), Vector2New(9999, 9999), {Thickness = 4})
 
+                do
+                    local Frame, Snapping = Items["MainFrame"].Instance, false
+                    local SnapMain = function()
+                        if Snapping then return end
+                        local Abs = Frame.AbsolutePosition
+                        local DX, DY = MathFloor(Abs.X + 0.5) - Abs.X, MathFloor(Abs.Y + 0.5) - Abs.Y
+                        if DX > 0.001 or DX < -0.001 or DY > 0.001 or DY < -0.001 then
+                            Snapping = true
+                            local Pos = Frame.Position
+                            Frame.Position = UDim2New(Pos.X.Scale, Pos.X.Offset + DX, Pos.Y.Scale, Pos.Y.Offset + DY)
+                            Snapping = false
+                        end
+                    end
+                    Frame:GetPropertyChangedSignal("AbsolutePosition"):Connect(SnapMain)
+                    Frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(SnapMain)
+                end
+
                 Instances:Create("UIStroke", {
                     Parent = Items["MainFrame"].Instance,
                     Name = "\0",
@@ -5494,6 +5559,7 @@ local Library do
                 end
 
                 Window.TitleLetters = Letters
+                local TitleShift = 0
 
                 function Window:SetTitleFont(Name)
                     local NewFont = Library:GetTitleFont(Name)
@@ -5502,6 +5568,7 @@ local Library do
                     end
 
                     Library.TitleFontName = Name
+                    TitleShift = (Name == "Ubuntu Bold" or Name == "Ubuntu") and 1 or 0
 
                     local NewSize = 13 + (Library.UIFontSizeDelta[Name] or 0)
                     for _, Value in Letters do
@@ -5540,7 +5607,7 @@ local Library do
 
                     for Index, Value in Letters do
                         local WaveY = math.sin((Tick * WaveSpeed) - (Index * WaveSpacing)) * WaveHeight
-                        Value.Instance.Position = UDim2New(0, Value.X, 0.5, -1 + WaveY)
+                        Value.Instance.Position = UDim2New(0, Value.X, 0.5, -1 + TitleShift + WaveY)
                     end
                 end)
             end
@@ -5835,7 +5902,7 @@ local Library do
                         AnchorPoint = Vector2New(0.5, 0.5),
                         Size = UDim2New(1, 0, 0, 20),
                         BackgroundTransparency = 1,
-                        Position = UDim2New(0.5, 0, 0.5, 0),
+                        Position = UDim2New(0.5, 0, 0.5, 1),
                         BorderSizePixel = 0,
                         BackgroundColor3 = FromRGB(255, 255, 255)
                     })  Items["Icon"]:AddToTheme({TextColor3 = function()
@@ -6040,7 +6107,7 @@ local Library do
                     ZIndex = 5,
                     TextXAlignment = Enum.TextXAlignment.Center,
                     AnchorPoint = Vector2New(0, 0.5),
-                    Position = UDim2New(0, 10, 0, -1),
+                    Position = UDim2New(0, 10, 0, 0),
                     Size = UDim2New(0, 0, 0, 14),
                     AutomaticSize = Enum.AutomaticSize.X,
                     BorderSizePixel = 0,
@@ -6118,7 +6185,7 @@ local Library do
 
             local Update = function()
                 local Free = Parent.AbsoluteSize.X - Left - Reserve()
-                Text.Size = UDim2New(0, math.max(Free, 0), 0, 13)
+                Text.Size = UDim2New(0, math.max(MathFloor(Free), 0), 0, 13)
             end
 
             Library:Connect(Parent:GetPropertyChangedSignal("AbsoluteSize"), Update)
@@ -6207,7 +6274,8 @@ local Library do
                 Items["EXAMPLAR_"] = Instances:Create("Frame", {
                     Parent = Items["Toggle"].Instance,
                     Name = "\0",
-                    Position = UDim2New(1, -8, 0.5, 0),
+                    Position = UDim2New(1, -8, 0, 0),
+                    Size = UDim2New(0, 0, 0, 13),
                     BorderColor3 = FromRGB(0, 0, 0),
                     BorderSizePixel = 0,
                     BackgroundColor3 = FromRGB(255, 255, 255)
@@ -8156,9 +8224,9 @@ local Library do
             Lua = "rbxassetid://86962395649126"
         }
 
-        local MenuSubPage = SettingsPage:SubPage({Name = "Menu", Icon = TabIcons.Menu, IconSize = 16})
-        local ConfigsSubPage = SettingsPage:SubPage({Name = "Configs", Icon = TabIcons.Configs, IconSize = 22})
-        local LuaSubPage = SettingsPage:SubPage({Name = "Lua", Text = "Lua", TextSize = 13})
+        local MenuSubPage = SettingsPage:SubPage({Name = "Menu", Icon = TabIcons.Menu, IconSize = 20})
+        local ConfigsSubPage = SettingsPage:SubPage({Name = "Configs", Icon = TabIcons.Configs, IconSize = 26})
+        local LuaSubPage = SettingsPage:SubPage({Name = "Lua", Text = "Lua", TextSize = 16})
 
         MenuSubPage.NoAutoDepend = true
         ConfigsSubPage.NoAutoDepend = true
