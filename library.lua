@@ -81,6 +81,8 @@ local Library do
 
         TextShiftObjects = setmetatable({ }, {__mode = "k"}),
 
+        SnapState = setmetatable({ }, {__mode = "k"}),
+
         GlowTransparency = 0.85,
 
         SectionHeader = 12,
@@ -415,8 +417,12 @@ local Library do
                     Library:AddTextOutline(Inst, StrokeTransparency)
                 end
 
-                -- keep text on whole pixels so it never renders blurry
+                -- keep text on whole pixels so it never renders blurry.
+                -- Applied = the snap offset we added ourselves; it is removed before every re-snap,
+                -- so animations / re-layouts can never make the text drift away from its place.
                 local Snapping = false
+                local Applied = {X = 0, Y = 0}
+                Library.SnapState[Inst] = Applied
                 Inst:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
                     if Snapping then return end
                     local Parent = Inst.Parent
@@ -425,11 +431,13 @@ local Library do
                     end
 
                     local Abs = Inst.AbsolutePosition
-                    local DX, DY = MathFloor(Abs.X + 0.5) - Abs.X, MathFloor(Abs.Y + 0.5) - Abs.Y
-                    if DX > 0.001 or DX < -0.001 or DY > 0.001 or DY < -0.001 then
+                    local RawX, RawY = Abs.X - Applied.X, Abs.Y - Applied.Y
+                    local DX, DY = MathFloor(RawX + 0.5) - RawX, MathFloor(RawY + 0.5) - RawY
+                    if math.abs(DX - Applied.X) > 0.001 or math.abs(DY - Applied.Y) > 0.001 then
                         Snapping = true
                         local Pos = Inst.Position
-                        Inst.Position = UDim2.new(Pos.X.Scale, Pos.X.Offset + DX, Pos.Y.Scale, Pos.Y.Offset + DY)
+                        Inst.Position = UDim2.new(Pos.X.Scale, Pos.X.Offset - Applied.X + DX, Pos.Y.Scale, Pos.Y.Offset - Applied.Y + DY)
+                        Applied.X, Applied.Y = DX, DY
                         Snapping = false
                     end
                 end)
@@ -1017,6 +1025,11 @@ local Library do
             end
 
             Object.Position = UDim2New(Position.X.Scale, Position.X.Offset, Scale, Offset)
+
+            local Snap = Library.SnapState[Object]
+            if Snap then
+                Snap.Y = 0
+            end
         end
 
         local Base64Decode = function(Data)
