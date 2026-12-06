@@ -1,3 +1,14 @@
+if not LPH_OBFUSCATED then
+    -- Luraph macro shims (only run unobfuscated; removed when obfuscated)
+    LPH_ATTRIBUTES = function(...) end
+    ERROR_HANDLING = function(...) end
+    PRESET = function(...) end
+    VM = function(...) end
+    FAST, NONE = 0, 0
+end
+
+LPH_ATTRIBUTES(ERROR_HANDLING(false), PRESET(FAST))
+
 local LoadingTick = os.clock()
 
 if getgenv().Library then
@@ -80,11 +91,14 @@ local Library do
 
         RainbowSpeed = 0.28,
 
+        -- everything lives in a single folder
         Folders = {
-            Directory = "Pandora",
-            Configs = "Pandora/Configs",
-            Assets = "Pandora/Images",
-            Fonts = "Pandora/Fonts"
+            Directory = "pchaxx13",
+            Assets = "pchaxx13/assets",
+            Fonts = "pchaxx13/fonts",
+            Configs = "pchaxx13/configs",
+            Scripts = "pchaxx13/luas",
+            Data = "pchaxx13/data"
         },
 
         Images = {
@@ -219,7 +233,8 @@ local Library do
 
     Library.Theme = TableClone(Themes["Preset"])
 
-    for Index, Value in Library.Folders do
+    -- the root first, then its subfolders
+    for _, Value in { Library.Folders.Directory, Library.Folders.Assets, Library.Folders.Fonts, Library.Folders.Configs, Library.Folders.Scripts, Library.Folders.Data } do
         if not isfolder(Value) then
             makefolder(Value)
         end
@@ -605,6 +620,7 @@ local Library do
             end)
 
             Library:Connect(RunService.RenderStepped, function(DeltaTime)
+                LPH_ATTRIBUTES(VM(NONE))
 
                 if Gui:GetAttribute("PandoraResizing") then
                     Dragging = false
@@ -710,6 +726,7 @@ local Library do
             end)
 
             Library:Connect(RunService.RenderStepped, function()
+                LPH_ATTRIBUTES(VM(NONE))
                 if not Resizing or not CurrentSide then
                     return
                 end
@@ -769,105 +786,6 @@ local Library do
                 end
 
                 Gui.Size = UDim2New(SizeX.Scale, SizeX.Offset, SizeY.Scale, SizeY.Offset)
-                Gui.Position = UDim2New(
-                    StartPosition.X.Scale, StartPosition.X.Offset + px,
-                    StartPosition.Y.Scale, StartPosition.Y.Offset + py
-                )
-            end)
-        end
-
-        Instances.MakeScalable = function(self, MinScale, MaxScale)
-            if not self.Instance then
-                return
-            end
-
-            local Gui = self.Instance
-
-            MinScale = MinScale or 0.6
-            MaxScale = MaxScale or 2.5
-
-            local UIScaleItem = Instances:Create("UIScale", {
-                Parent = Gui,
-                Name = "\0",
-                Scale = 1
-            })
-
-            local Scaling = false
-            local CurrentSide = nil
-
-            local StartMouse = nil
-            local StartPosition = nil
-            local StartSize = nil
-            local StartScale = 1
-
-            local Highlight
-
-            local BeginScaling = function(Side)
-                Scaling = true
-                CurrentSide = Side
-
-                StartMouse = UserInputService:GetMouseLocation()
-                StartPosition = Gui.Position
-                StartSize = Vector2New(math.max(Gui.AbsoluteSize.X, 1), math.max(Gui.AbsoluteSize.Y, 1))
-                StartScale = UIScaleItem.Instance.Scale
-
-                Highlight(Side)
-            end
-
-            Highlight = MakeEdges(Gui, 4, BeginScaling)
-
-            Library:Connect(UserInputService.InputEnded, function(Input)
-                if Input.UserInputType == Enum.UserInputType.MouseButton1 then
-                    if Scaling then
-                        Scaling = false
-                        CurrentSide = nil
-                        Highlight(nil)
-                    end
-                end
-            end)
-
-            Library:Connect(RunService.RenderStepped, function()
-                if not Scaling or not CurrentSide then
-                    return
-                end
-
-                local MouseLocation = UserInputService:GetMouseLocation()
-                local dx = MouseLocation.X - StartMouse.X
-                local dy = MouseLocation.Y - StartMouse.Y
-
-                local Factor = 1
-
-                if CurrentSide == "L" then
-                    Factor = (StartSize.X - dx) / StartSize.X
-                elseif CurrentSide == "R" then
-                    Factor = (StartSize.X + dx) / StartSize.X
-                elseif CurrentSide == "T" then
-                    Factor = (StartSize.Y - dy) / StartSize.Y
-                elseif CurrentSide == "B" then
-                    Factor = (StartSize.Y + dy) / StartSize.Y
-                end
-
-                local NewScale = MathClamp(StartScale * Factor, MinScale, MaxScale)
-                local Real = NewScale / StartScale
-
-                local dw = StartSize.X * Real - StartSize.X
-                local dh = StartSize.Y * Real - StartSize.Y
-
-                local Anchor = Gui.AnchorPoint
-                local px, py
-
-                if CurrentSide == "L" then
-                    px = -dw * (1 - Anchor.X)
-                    py = dh * Anchor.Y
-                elseif CurrentSide == "T" then
-                    px = dw * Anchor.X
-                    py = -dh * (1 - Anchor.Y)
-                else
-                    px = dw * Anchor.X
-                    py = dh * Anchor.Y
-                end
-
-                UIScaleItem.Instance.Scale = NewScale
                 Gui.Position = UDim2New(
                     StartPosition.X.Scale, StartPosition.X.Offset + px,
                     StartPosition.Y.Scale, StartPosition.Y.Offset + py
@@ -946,7 +864,7 @@ local Library do
             ["Tahoma Bold"] = "https://github.com/i77lhm/storage/raw/refs/heads/main/fonts/tahoma_bold.ttf"
         }
         Library.UIFontNames = { "Proggy Clean", "Monocraft", "Zekton", "Pixel Arial", "Tahoma Bold", "Ubuntu" }
-        -- fuentes que se cargan desde un archivo local (workspace/Pandora/Fonts/Zekton.ttf) si no tienen URL
+        -- fuentes que se cargan desde un archivo local (pchaxx13/fonts/Zekton.ttf) si no tienen URL
         Library.UIFontLocal = { ["Zekton"] = true }
         -- fuentes cuyo archivo se descarga codificado en base64 (hay que decodificarlo antes de guardarlo como .ttf)
         Library.UIFontBase64 = { ["Monocraft"] = true }
@@ -1181,16 +1099,6 @@ local Library do
         return getcustomasset(self.Folders.Assets .. "/Icon_" .. Name .. ".png")
     end
 
-    Library.GetImage = function(self, Image)
-        local ImageData = self.Images[Image]
-
-        if not ImageData then
-            return
-        end
-
-        return getcustomasset(self.Folders.Assets .. "/" .. ImageData[1])
-    end
-
     Library.Round = function(self, Number, Float)
         local Multiplier = 1 / (Float or 1)
         return MathFloor(Number * Multiplier) / Multiplier
@@ -1320,12 +1228,6 @@ local Library do
         return Success, Result
     end
 
-    Library.DeleteConfig = function(self, Config)
-        if isfile(Library.Folders.Configs .. "/" .. Config) then
-            delfile(Library.Folders.Configs .. "/" .. Config)
-        end
-    end
-
     Library.RefreshConfigsList = function(self, Element)
         local List = { }
         local ReturnList = { }
@@ -1379,17 +1281,6 @@ local Library do
         end
     end
 
-    Library.RemoveFromTheme = function(self, Item)
-        Item = Item.Instance or Item
-
-        if not self.ThemeMap[Item] then
-            return
-        end
-
-        self.ThemeMap[Item].Properties = nil
-        self.ThemeMap[Item] = nil
-    end
-
     Library.IsMouseOverFrame = function(self, Frame)
         Frame = Frame.Instance
 
@@ -1399,372 +1290,12 @@ local Library do
         and MousePosition.Y >= Frame.AbsolutePosition.Y and MousePosition.Y <= Frame.AbsolutePosition.Y + Frame.AbsoluteSize.Y
     end
 
-    Library.GetLighterColor = function(self, Color, Increment)
-        local Hue, Saturation, Value = Color:ToHSV()
-        return FromHSV(Hue, Saturation, Value * Increment)
-    end
-
     Library.GetDarkerColor = function(self, Color, Increment)
         local Hue, Saturation, Value = Color:ToHSV()
         return FromHSV(Hue, Saturation, Value / Increment)
     end
 
     do
-
-        Library.CreatePopup = function(self, Data)
-            Data = Data or { }
-
-            local Popup = { IsOpen = false, Width = Data.Width or 170, Height = 0, Count = 0, Order = 0, Boxes = { } }
-            local Items = { }
-            local Z = 220
-            local PAD, GAP = 6, 4
-
-            Items["Window"] = Instances:Create("Frame", {
-                Theme = {BackgroundColor3 = "Background"},
-                Parent = Library.UnusedHolder.Instance,
-                Name = "\0",
-                Visible = false,
-                Size = UDim2New(0, Popup.Width, 0, 20),
-                BorderSizePixel = 0,
-                ZIndex = Z,
-                BackgroundColor3 = Library.Theme["Background"]
-            })
-
-            Instances:Create("UIStroke", {
-                Theme = {Color = "Outline"},
-                Parent = Items["Window"].Instance,
-                Name = "\0",
-                Color = Library.Theme["Outline"],
-                LineJoinMode = Enum.LineJoinMode.Miter,
-                ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-            })
-            Instances:Create("UIStroke", {
-                Theme = {Color = "Border"},
-                Parent = Items["Window"].Instance,
-                Name = "\0",
-                Color = Library.Theme["Border"],
-                LineJoinMode = Enum.LineJoinMode.Miter,
-                ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-                BorderOffset = UDimNew(0, 1)
-            })
-            Instances:Create("UIListLayout", {
-                Parent = Items["Window"].Instance,
-                Name = "\0",
-                Padding = UDimNew(0, GAP),
-                SortOrder = Enum.SortOrder.LayoutOrder
-            })
-            Instances:Create("UIPadding", {
-                Parent = Items["Window"].Instance,
-                Name = "\0",
-                PaddingTop = UDimNew(0, PAD),
-                PaddingBottom = UDimNew(0, PAD),
-                PaddingLeft = UDimNew(0, PAD),
-                PaddingRight = UDimNew(0, PAD)
-            })
-
-            local Add = function(Height)
-                Popup.Height = Popup.Height + Height + (Popup.Count > 0 and GAP or 0)
-                Popup.Count = Popup.Count + 1
-                Popup.Order = Popup.Order + 1
-                Items["Window"].Instance.Size = UDim2New(0, Popup.Width, 0, Popup.Height + PAD * 2)
-                return Popup.Order
-            end
-
-            local AddStrokes = function(Parent)
-                Instances:Create("UIStroke", {
-                    Theme = {Color = "Outline"},
-                    Parent = Parent,
-                    Name = "\0",
-                    Color = Library.Theme["Outline"],
-                    LineJoinMode = Enum.LineJoinMode.Miter,
-                    ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-                })
-                Instances:Create("UIStroke", {
-                    Theme = {Color = "Border"},
-                    Parent = Parent,
-                    Name = "\0",
-                    Color = Library.Theme["Border"],
-                    LineJoinMode = Enum.LineJoinMode.Miter,
-                    ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-                    BorderOffset = UDimNew(0, 1)
-                })
-            end
-
-            function Popup:AddLabel(Text)
-                local Order = Add(14)
-                local Label = Instances:Create("TextLabel", {
-                    Theme = {TextColor3 = "Text"},
-                    Parent = Items["Window"].Instance,
-                    Name = "\0",
-                    FontFace = Library.MenuFont,
-                    TextColor3 = Library.Theme["Text"],
-                    BorderColor3 = FromRGB(0, 0, 0),
-                    Text = Text or "",
-                    LayoutOrder = Order,
-                    Size = UDim2New(1, 0, 0, 14),
-                    BackgroundTransparency = 1,
-                    TextXAlignment = Enum.TextXAlignment.Left,
-                    TextTruncate = Enum.TextTruncate.AtEnd,
-                    BorderSizePixel = 0,
-                    TextSize = 12,
-                    ZIndex = Z + 1,
-                    BackgroundColor3 = FromRGB(255, 255, 255)
-                })
-                return Label.Instance
-            end
-
-            function Popup:AddSeparator()
-                local Order = Add(1)
-                Instances:Create("Frame", {
-                    Theme = {BackgroundColor3 = "Outline"},
-                    Parent = Items["Window"].Instance,
-                    Name = "\0",
-                    LayoutOrder = Order,
-                    Size = UDim2New(1, 0, 0, 1),
-                    BorderSizePixel = 0,
-                    ZIndex = Z + 1,
-                    BackgroundColor3 = Library.Theme["Outline"]
-                })
-            end
-
-            function Popup:AddTextbox(Placeholder, OnEnter)
-                local Order = Add(20)
-                local Box = Instances:Create("TextBox", {
-                    Theme = {BackgroundColor3 = "Element", TextColor3 = "Text", PlaceholderColor3 = "Inactive Text"},
-                    Parent = Items["Window"].Instance,
-                    Name = "\0",
-                    FontFace = Library.MenuFont,
-                    TextColor3 = Library.Theme["Text"],
-                    PlaceholderColor3 = Library.Theme["Inactive Text"],
-                    PlaceholderText = Placeholder or "",
-                    BorderColor3 = FromRGB(0, 0, 0),
-                    Text = "",
-                    ClearTextOnFocus = false,
-                    LayoutOrder = Order,
-                    Size = UDim2New(1, 0, 0, 20),
-                    TextXAlignment = Enum.TextXAlignment.Left,
-                    BorderSizePixel = 0,
-                    TextSize = 12,
-                    ZIndex = Z + 1,
-                    BackgroundColor3 = Library.Theme["Element"]
-                })
-
-                Instances:Create("UIPadding", {
-                    Parent = Box.Instance,
-                    Name = "\0",
-                    PaddingLeft = UDimNew(0, 6),
-                    PaddingRight = UDimNew(0, 6)
-                })
-                Instances:Create("UIGradient", {
-                    Parent = Box.Instance,
-                    Name = "\0",
-                    Rotation = 90,
-                    Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(163, 163, 163))}
-                })
-                AddStrokes(Box.Instance)
-
-                if OnEnter then
-                    Library:Connect(Box.Instance.FocusLost, function(Enter)
-                        if Enter then
-                            Library:SafeCall(OnEnter, Box.Instance.Text)
-                        end
-                    end)
-                end
-
-                TableInsert(Popup.Boxes, Box.Instance)
-
-                return {
-                    Instance = Box.Instance,
-                    Get = function() return Box.Instance.Text end,
-                    Set = function(_, Text) Box.Instance.Text = Text end
-                }
-            end
-
-            function Popup:AddButtons(List)
-                local Order = Add(20)
-                local Row = Instances:Create("Frame", {
-                    Parent = Items["Window"].Instance,
-                    Name = "\0",
-                    BackgroundTransparency = 1,
-                    BorderColor3 = FromRGB(0, 0, 0),
-                    LayoutOrder = Order,
-                    Size = UDim2New(1, 0, 0, 20),
-                    BorderSizePixel = 0,
-                    ZIndex = Z + 1,
-                    BackgroundColor3 = FromRGB(255, 255, 255)
-                })
-
-                Instances:Create("UIListLayout", {
-                    Parent = Row.Instance,
-                    Name = "\0",
-                    FillDirection = Enum.FillDirection.Horizontal,
-                    Padding = UDimNew(0, GAP),
-                    SortOrder = Enum.SortOrder.LayoutOrder
-                })
-
-                local Count = #List
-                for Index, Info in List do
-                    local Button = Instances:Create("TextButton", {
-                        Theme = {BackgroundColor3 = "Element 2", TextColor3 = "Text"},
-                        Parent = Row.Instance,
-                        Name = "\0",
-                        FontFace = Library.MenuFont,
-                        TextColor3 = Library.Theme["Text"],
-                        BorderColor3 = FromRGB(0, 0, 0),
-                        Text = Info[1],
-                        AutoButtonColor = false,
-                        LayoutOrder = Index,
-                        Size = UDim2New(1 / Count, -(GAP * (Count - 1)) / Count, 1, 0),
-                        BorderSizePixel = 0,
-                        TextSize = 12,
-                        ZIndex = Z + 2,
-                        BackgroundColor3 = Library.Theme["Element 2"]
-                    })
-
-                    Instances:Create("UIGradient", {
-                        Parent = Button.Instance,
-                        Name = "\0",
-                        Rotation = 90,
-                        Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(163, 163, 163))}
-                    })
-                    AddStrokes(Button.Instance)
-
-                    Button:OnHover(function()
-                        Button:Tween(nil, {BackgroundColor3 = Library.Theme["Hovered Element"]})
-                    end)
-                    Button:OnHoverLeave(function()
-                        Button:Tween(nil, {BackgroundColor3 = Library.Theme["Element 2"]})
-                    end)
-
-                    Library:Connect(Button.Instance.MouseButton1Click, function()
-                        if Info[2] then
-                            Library:SafeCall(Info[2])
-                        end
-                    end)
-                end
-            end
-
-            do
-                local Title = Popup:AddLabel(Data.Title or Data.Name or "")
-                Popup:AddSeparator()
-            end
-
-            local Debounce = false
-
-            function Popup:SetOpen(Bool)
-
-                if Debounce then
-                    Popup.Pending = Bool
-                    return
-                end
-
-                if Bool == Popup.IsOpen then
-                    return
-                end
-
-                Popup.IsOpen = Bool
-                Debounce = true
-
-                local Window = Items["Window"].Instance
-
-                if Bool then
-                    for Index, Value in Library.OpenFrames do
-                        Value:SetOpen(false)
-                    end
-
-                    Library.OpenFrames[Popup] = Popup
-                    Popup.OpenedAt = os.clock()
-
-                    local MousePos = UserInputService:GetMouseLocation()
-                    local Camera = Workspace.CurrentCamera
-                    local Viewport = Camera and Camera.ViewportSize or Vector2New(1920, 1080)
-                    local Width, Height = Popup.Width, Popup.Height + PAD * 2
-
-                    Window.Position = UDim2New(
-                        0, MathClamp(MousePos.X + 6, 0, math.max(Viewport.X - Width - 4, 0)),
-                        0, MathClamp(MousePos.Y + 6, 0, math.max(Viewport.Y - Height - 4, 0))
-                    )
-                    Window.Visible = true
-                    Window.Parent = Library.Holder.Instance
-                else
-                    Library.OpenFrames[Popup] = nil
-
-                    for _, Box in Popup.Boxes do
-                        pcall(function() Box:ReleaseFocus() end)
-                    end
-                end
-
-                local Descendants = Window:GetDescendants()
-                TableInsert(Descendants, Window)
-
-                local NewTween
-
-                for Index, Value in Descendants do
-                    local TransparencyProperty = Tween:GetProperty(Value)
-
-                    if not TransparencyProperty then
-                        continue
-                    end
-
-                    if type(TransparencyProperty) == "table" then
-                        for _, Property in TransparencyProperty do
-                            NewTween = Tween:FadeItem(Value, Property, Bool, Library.FadeSpeed)
-                        end
-                    else
-                        NewTween = Tween:FadeItem(Value, TransparencyProperty, Bool, Library.FadeSpeed)
-                    end
-                end
-
-                NewTween.Tween.Completed:Connect(function()
-                    Debounce = false
-                    Window.Visible = Popup.IsOpen
-
-                    local Pending = Popup.Pending
-                    Popup.Pending = nil
-                    if Pending ~= nil and Pending ~= Popup.IsOpen then
-                        Popup:SetOpen(Pending)
-                    end
-
-                    task.wait(0.2)
-                    Window.Parent = not Popup.IsOpen and Library.UnusedHolder.Instance or Library.Holder.Instance
-                end)
-            end
-
-            function Popup:Open()
-                Popup:SetOpen(true)
-            end
-
-            function Popup:Close()
-                Popup:SetOpen(false)
-            end
-
-            Library:Connect(UserInputService.InputBegan, function(Input)
-                if not Popup.IsOpen or Debounce then
-                    return
-                end
-
-                if Input.UserInputType ~= Enum.UserInputType.MouseButton1 and Input.UserInputType ~= Enum.UserInputType.MouseButton2 then
-                    return
-                end
-
-                if os.clock() - (Popup.OpenedAt or 0) < 0.2 then
-                    return
-                end
-
-                local Window = Items["Window"].Instance
-                local MousePos = UserInputService:GetMouseLocation()
-                local Position, Size = Window.AbsolutePosition, Window.AbsoluteSize
-
-                if MousePos.X >= Position.X and MousePos.X <= Position.X + Size.X
-                    and MousePos.Y >= Position.Y and MousePos.Y <= Position.Y + Size.Y then
-                    return
-                end
-
-                Popup:SetOpen(false)
-            end)
-
-            return Popup
-        end
 
         Library.ColorClipboard = nil
 
@@ -4107,182 +3638,8 @@ local Library do
             Preview.TextSize = 12
 
             -- limites en pantalla de lo que realmente se ve del personaje
-            function Preview:GetBounds(Target, Ignore)
-                local MinX, MinY, MaxX, MaxY = math.huge, math.huge, -math.huge, -math.huge
-
-                local Add = function(X, Y)
-                    MinX, MinY = math.min(MinX, X), math.min(MinY, Y)
-                    MaxX, MaxY = math.max(MaxX, X), math.max(MaxY, Y)
-                end
-
-                if Target:IsA("ViewportFrame") then
-                    -- proyecta las esquinas de cada parte con la camara del viewport
-                    local Camera = Target.CurrentCamera
-                    if Camera then
-                        local Origin, Size = Target.AbsolutePosition, Target.AbsoluteSize
-                        local Tan = math.tan(math.rad(Camera.FieldOfView) / 2)
-                        local Aspect = Size.X / math.max(Size.Y, 1)
-
-                        for _, Part in Target:GetDescendants() do
-                            if Part:IsA("BasePart") and Part.Transparency < 1 and Part.Name ~= "HumanoidRootPart" then
-                                local Half = Part.Size / 2
-                                for X = -1, 1, 2 do
-                                    for Y = -1, 1, 2 do
-                                        for Z = -1, 1, 2 do
-                                            local World = Part.CFrame:PointToWorldSpace(Vector3.new(Half.X * X, Half.Y * Y, Half.Z * Z))
-                                            local Point = Camera.CFrame:PointToObjectSpace(World)
-                                            local Depth = -Point.Z
-                                            if Depth > 0.05 then
-                                                local NdcX = Point.X / (Depth * Tan * Aspect)
-                                                local NdcY = Point.Y / (Depth * Tan)
-                                                Add(Origin.X + (NdcX + 1) / 2 * Size.X, Origin.Y + (1 - NdcY) / 2 * Size.Y)
-                                            end
-                                        end
-                                    end
-                                end
-                            end
-                        end
-                    end
-                else
-                    local Check = function(Object)
-                        if not Object:IsA("GuiObject") then
-                            return
-                        end
-                        if Ignore and (Object == Ignore or Object:IsDescendantOf(Ignore)) then
-                            return
-                        end
-
-                        local Current = Object
-                        while Current and Current ~= Target do
-                            if Current:IsA("GuiObject") and not Current.Visible then
-                                return
-                            end
-                            Current = Current.Parent
-                        end
-
-                        local Drawn = Object.BackgroundTransparency < 1
-                            or ((Object:IsA("ImageLabel") or Object:IsA("ImageButton")) and Object.ImageTransparency < 1)
-                            or Object:IsA("ViewportFrame")
-
-                        if Drawn then
-                            local Position, Size = Object.AbsolutePosition, Object.AbsoluteSize
-                            Add(Position.X, Position.Y)
-                            Add(Position.X + Size.X, Position.Y + Size.Y)
-                        end
-                    end
-
-                    -- un contenedor invisible no cuenta, solo sus hijos visibles
-                    Check(Target)
-                    for _, Object in Target:GetDescendants() do
-                        if Object:IsA("ViewportFrame") then
-                            local A, B, C, D = Preview:GetBounds(Object, Ignore)
-                            if A then
-                                Add(A, B)
-                                Add(C, D)
-                            end
-                        else
-                            Check(Object)
-                        end
-                    end
-                end
-
-                if MinX == math.huge then
-                    return nil
-                end
-                return MinX, MinY, MaxX, MaxY
-            end
 
             -- box con las 4 lineas siempre visibles y el fill por dentro
-            function Preview:StyleBox(Box, Fill, Color)
-                Box.BackgroundTransparency = 1
-                Box.BorderSizePixel = 0
-                if Box:IsA("ImageLabel") then
-                    Box.ImageTransparency = 1
-                end
-
-                for _, Child in Box:GetChildren() do
-                    if Child:IsA("UIStroke") then
-                        Child:Destroy()
-                    end
-                end
-
-                local Base = Box.ZIndex
-
-                if Fill then
-                    Fill.Parent = Box
-                    Fill.AnchorPoint = Vector2New(0, 0)
-                    Fill.Position = UDim2FromOffset(1, 1)
-                    Fill.Size = UDim2New(1, -2, 1, -2)
-                    Fill.BorderSizePixel = 0
-                    Fill.ZIndex = Base + 1
-                end
-
-                local Edges = Box:FindFirstChild("PreviewEdges")
-                if not Edges then
-                    Edges = Instance.new("Frame")
-                    Edges.Name = "PreviewEdges"
-                    Edges.BackgroundTransparency = 1
-                    Edges.BorderSizePixel = 0
-                    Edges.Size = UDim2New(1, 0, 1, 0)
-
-                    local Outline = Instance.new("UIStroke")
-                    Outline.Color = FromRGB(0, 0, 0)
-                    Outline.Thickness = 1
-                    Outline.LineJoinMode = Enum.LineJoinMode.Miter
-                    Outline.Parent = Edges
-
-                    for Name, Data in {
-                        Top = { UDim2New(0, 0, 0, 0), UDim2New(1, 0, 0, 1) },
-                        Bottom = { UDim2New(0, 0, 1, -1), UDim2New(1, 0, 0, 1) },
-                        Left = { UDim2New(0, 0, 0, 0), UDim2New(0, 1, 1, 0) },
-                        Right = { UDim2New(1, -1, 0, 0), UDim2New(0, 1, 1, 0) }
-                    } do
-                        local Line = Instance.new("Frame")
-                        Line.Name = Name
-                        Line.BorderSizePixel = 0
-                        Line.Position = Data[1]
-                        Line.Size = Data[2]
-                        Line.Parent = Edges
-                    end
-
-                    Edges.Parent = Box
-                end
-
-                Edges.ZIndex = Base + 2
-                for _, Line in Edges:GetChildren() do
-                    if Line:IsA("Frame") then
-                        Line.ZIndex = Base + 3
-                        Line.BackgroundColor3 = Color or FromRGB(255, 255, 255)
-                    end
-                end
-            end
-
-            function Preview:FitBox(Box, Target, Pad)
-                Pad = Pad or 1
-                local Canvas = Preview.Stage
-
-                local MinX, MinY, MaxX, MaxY = Preview:GetBounds(Target, Box)
-                if not MinX then
-                    local Position, Size = Target.AbsolutePosition, Target.AbsoluteSize
-                    MinX, MinY, MaxX, MaxY = Position.X, Position.Y, Position.X + Size.X, Position.Y + Size.Y
-                end
-
-                -- AbsolutePosition viene escalado si hay un UIScale, los offsets no
-                local Scale = Canvas.AbsoluteSize.X / math.max(Canvas.Size.X.Offset, 1)
-                if Scale <= 0 then
-                    return
-                end
-
-                local Origin = Canvas.AbsolutePosition
-                local Left = MathFloor((MinX - Origin.X) / Scale) - Pad
-                local Top = MathFloor((MinY - Origin.Y) / Scale) - Pad
-                local Right = math.ceil((MaxX - Origin.X) / Scale) + Pad
-                local Bottom = math.ceil((MaxY - Origin.Y) / Scale) + Pad
-
-                Box.AnchorPoint = Vector2New(0, 0)
-                Box.Position = UDim2FromOffset(Left, Top)
-                Box.Size = UDim2FromOffset(Right - Left, Bottom - Top)
-            end
 
             Preview.Wanted = false
             Preview.Shown = false
@@ -4296,7 +3653,7 @@ local Library do
 
                 Stage.Parent = Parent
                 Stage.Position = UDim2New(0, 0, 0, 0)
-                Stage.Size = UDim2New(1, 0, 1, 0)
+                Stage.Size = UDim2New(1, 0, 0, Canvas.Size.Y.Offset + 2)
 
                 -- el preview se queda a tamano real: escalarlo rompe la fuente
 
@@ -4355,7 +3712,7 @@ local Library do
                 return Priority[Plr.UserId] or "Neutral"
             end
 
-            -- la lista vive como una seccion dentro de la tab "Misc" (ver Attach / AutoAttach)
+            -- la lista es una seccion que se engancha en una tab con Attach
             local Items = { }
             Items["Holder"] = Instances:Create("Frame", {
                 Parent = Library.UnusedHolder.Instance,
@@ -4631,12 +3988,12 @@ local Library do
                     BackgroundColor3 = Library.Theme["Border"]
                 })
 
-                for _, Scale in {0.69} do
+                for _, Scale in {1} do
                     Instances:Create("Frame", {
                         Theme = {BackgroundColor3 = "Border"},
                         Parent = Row.Button.Instance,
                         Name = "\0",
-                        Position = UDim2New(Scale, 0, 0, 0),
+                        Position = UDim2New(Scale, -80, 0, 0),
                         Size = UDim2New(0, 1, 1, 0),
                         BorderSizePixel = 0,
                         BackgroundColor3 = Library.Theme["Border"]
@@ -4655,7 +4012,7 @@ local Library do
                     TextStrokeTransparency = 0.35,
                     BackgroundTransparency = 1,
                     Position = UDim2New(0, 12, 0, 0),
-                    Size = UDim2New(0.69, -18, 1, 0),
+                    Size = UDim2New(1, -96, 1, 0),
                     BorderSizePixel = 0,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     TextTruncate = Enum.TextTruncate.AtEnd,
@@ -4674,8 +4031,8 @@ local Library do
                     TextStrokeColor3 = FromRGB(0, 0, 0),
                     TextStrokeTransparency = 0.35,
                     BackgroundTransparency = 1,
-                    Position = UDim2New(0.69, 10, 0, 0),
-                    Size = UDim2New(0.31, -14, 1, 0),
+                    Position = UDim2New(1, -74, 0, 0),
+                    Size = UDim2New(0, 72, 1, 0),
                     BorderSizePixel = 0,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     TextSize = 12,
@@ -4714,10 +4071,6 @@ local Library do
                 end
             end
 
-            function PlayerList:GetPriority(Plr)
-                return PrioOf(Plr)
-            end
-
             -- engancha la seccion en una pagina/subpagina (tab)
             function PlayerList:Attach(Target)
                 local Content = Target and Target.Items and Target.Items["PageContent"]
@@ -4735,62 +4088,12 @@ local Library do
                 return true
             end
 
-            -- busca la tab "Misc" de la ventana; si no existe la crea en la primera pagina
-            function PlayerList:AutoAttach(Window, SkipPage)
-                if PlayerList.Page then
-                    return true
-                end
-
-                local Found
-                for _, Page in Window.Pages do
-                    if Page ~= SkipPage then
-                        for _, Sub in Page.SubPages do
-                            if type(Sub.Name) == "string" and StringFind(Sub.Name:lower(), "misc", 1, true) then
-                                Found = Sub
-                                break
-                            end
-                        end
-                    end
-                    if Found then
-                        break
-                    end
-                end
-
-                if not Found then
-                    for _, Page in Window.Pages do
-                        if Page ~= SkipPage then
-                            Found = Page:SubPage({Name = "Misc"})
-                            break
-                        end
-                    end
-                end
-
-                return PlayerList:Attach(Found)
-            end
-
             function PlayerList:Apply()
                 FitSection()
                 PlayerList:Refresh()
             end
 
             -- compat: abre la tab donde esta la lista
-            function PlayerList:SetVisibility(Bool)
-                local Sub = PlayerList.Page
-                if not Bool or not Sub or not Sub.Window then
-                    return
-                end
-
-                local Win = Sub.Window
-                if not Win.IsOpen then
-                    Win:SetOpen(true)
-                end
-                for _, Value in Win.Pages do
-                    Value:Turn(Value == Sub.Page)
-                end
-                for _, Value in Sub.Page.SubPages do
-                    Value:Turn(Value == Sub)
-                end
-            end
 
             Library:Connect(Players.PlayerAdded, function()
                 PlayerList:Refresh()
@@ -4813,15 +4116,10 @@ local Library do
 
             Library.PlayerListObj = PlayerList
 
-            -- si los menus ya estaban creados, engancha ya
-            if Library.ActiveWindow and Library.SettingsPageObj then
-                PlayerList:AutoAttach(Library.ActiveWindow, Library.SettingsPageObj)
-            end
-
             return PlayerList
         end
 
-        Library.PlaytimePath = Library.Folders.Directory .. "/Playtime.json"
+        Library.PlaytimePath = Library.Folders.Data .. "/playtime.json"
         Library.PlaytimeData = { }
         Library.PlaytimeKey = tostring(game.GameId ~= 0 and game.GameId or game.PlaceId)
 
@@ -5150,20 +4448,6 @@ local Library do
                 Indicator:Apply()
             end
 
-            function Indicator:SetFollow(Bool)
-                Indicator.Follow = Bool
-                Indicator.FollowPos = nil
-                if Bool then
-                    Indicator.HomePosition = Items["Panel"].Instance.Position
-                else
-                    Indicator.OffScreen = false
-                    if Indicator.HomePosition then
-                        Items["Panel"].Instance.Position = Indicator.HomePosition
-                    end
-                end
-                Indicator:Apply()
-            end
-
             function Indicator:UpdatePlaytime()
                 local Text = "-"
 
@@ -5194,11 +4478,6 @@ local Library do
                 Stats[3].Instance.TextColor3 = Indicator.InventoryVisible and Library.Theme["Accent"] or Library.Theme["Text"]
             end
 
-            function Indicator:SetHealth(Health, Max)
-                Indicator.HealthOverride = Health and {Health, Max or 100} or nil
-                Indicator.HealthKey = nil
-            end
-
             function Indicator:SetPlayer(Player)
                 Indicator.Player = Player
                 Indicator.HealthKey = nil
@@ -5221,12 +4500,6 @@ local Library do
             end
 
             -- el lock manda; sin lock se muestra el target del silent aim
-            function Indicator:SetTargets(LockPlayer, SilentPlayer)
-                local Player = LockPlayer or SilentPlayer
-                if Player ~= Indicator.Player then
-                    Indicator:SetPlayer(Player)
-                end
-            end
 
             function Indicator:SetVisibility(Bool)
                 Indicator.Enabled = Bool
@@ -5234,6 +4507,7 @@ local Library do
             end
 
             Library:Connect(RunService.RenderStepped, function(Delta)
+                LPH_ATTRIBUTES(VM(NONE))
                 if not Indicator.Follow then
                     return
                 end
@@ -5301,6 +4575,7 @@ local Library do
 
             local LastSecond = 0
             Library:Connect(RunService.RenderStepped, function()
+                LPH_ATTRIBUTES(VM(NONE))
 
                 local Now = os.clock()
                 if Now - LastSecond >= 1 then
@@ -5713,70 +4988,6 @@ local Library do
             end)
         end
 
-        Library.TitleLabels = { }
-
-        Library.TitlePhrases = {
-            "pchaxx13",
-            "PPPPCCCCHHHAAAXXX1113333 $$$$$$$$",
-            "pchaxx13 ◣_◢",
-            "pchaxx13 on top",
-            "pchaxx13 best roblox script",
-            "pchaxx13 always ud ◣_◢",
-            "pchaxx13 private script",
-            "pchaxx13: generating free robux $$$",
-            "pchaxx13 big money $$"
-        }
-
-        Library.AddTitle = function(self, Label)
-            TableInsert(self.TitleLabels, Label)
-
-            if self.TitleThread then
-                return
-            end
-
-            self.TitleThread = Library:Thread(function()
-                local Phrases = Library.TitlePhrases
-                local Phrase = Phrases[1]
-
-                local Set = function(Text)
-                    for Index = #Library.TitleLabels, 1, -1 do
-                        local Item = Library.TitleLabels[Index]
-                        local Object = Item.Instance or Item
-
-                        if Object and Object.Parent then
-                            Object.Text = Text
-                        else
-                            TableRemove(Library.TitleLabels, Index)
-                        end
-                    end
-                end
-
-                while true do
-                    local Length = utf8.len(Phrase)
-
-                    for Count = 1, Length do
-                        Set(Phrase:sub(1, utf8.offset(Phrase, Count + 1) - 1))
-                        task.wait(0.09)
-                    end
-
-                    task.wait(2.5)
-
-                    for Count = Length - 1, 0, -1 do
-                        Set(Count == 0 and "" or Phrase:sub(1, utf8.offset(Phrase, Count + 1) - 1))
-                        task.wait(0.04)
-                    end
-
-                    task.wait(0.4)
-
-                    local Next = Phrase
-                    while Next == Phrase and #Phrases > 1 do
-                        Next = Phrases[math.random(1, #Phrases)]
-                    end
-                    Phrase = Next
-                end
-            end)
-        end
-
         Library.Watermark = function(self, Name, Icon)
             local Watermark = { }
 
@@ -5953,6 +5164,7 @@ local Library do
             BuildPlain()
 
             Library:Connect(RunService.RenderStepped, function()
+                LPH_ATTRIBUTES(VM(NONE))
                 local Now = os.clock()
                 Frames += 1
 
@@ -6293,6 +5505,7 @@ local Library do
                 end
 
                 Library:Connect(RunService.RenderStepped, function()
+                    LPH_ATTRIBUTES(VM(NONE))
                     if not Items["MainFrame"].Instance.Visible then
                         return
                     end
@@ -6380,7 +5593,6 @@ local Library do
             Window:SetCenter()
             task.wait()
             Window:SetOpen(true)
-            Library.ActiveWindow = Window
             return setmetatable(Window, Library)
         end
 
@@ -8917,10 +8129,6 @@ local Library do
             end
         end
 
-        Library.SettingsPageObj = SettingsPage
-        if Library.PlayerListObj and Library.PlayerListObj.AutoAttach then
-            Library.PlayerListObj:AutoAttach(Window, SettingsPage)
-        end
 
         do
             local MenuSection = MenuSubPage:Section({Name = "Menu"}) do
@@ -9185,13 +8393,6 @@ local Library do
 
         do
             Library.LuaEnv = Library.LuaEnv or { }
-            Library.Folders.Scripts = "pchaxx13/luas"
-            if not isfolder("pchaxx13") then
-                makefolder("pchaxx13")
-            end
-            if not isfolder(Library.Folders.Scripts) then
-                makefolder(Library.Folders.Scripts)
-            end
 
             local Globals = getfenv(1)
             local Running = { }
