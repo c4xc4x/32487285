@@ -1003,7 +1003,7 @@ local Library do
         }
         Library.UIFontName = "Proggy Clean"
 
-        Library.UIFontTextShift = { ["Proggy Clean"] = 1, ["Ubuntu"] = 1, ["Pixel Arial"] = 1 }
+        Library.UIFontTextShift = { ["Proggy Clean"] = 1, ["Ubuntu"] = 1, ["Pixel Arial"] = 2 }
 
         Library.ApplyTextShift = function(self, Object, Data)
             local Shift = Library.UIFontTextShift[Library.UIFontName] or 0
@@ -6606,7 +6606,7 @@ local Library do
                     ValueLabel.Position = UDim2New(0, 0, 0, 0)
                     ValueLabel.Size = UDim2New(1, 0, 1, 0)
                     if Button.UIFont then
-                        Library:PixelCenter(ValueLabel)
+                        Library:PixelCenter(ValueLabel, 0)
                     else
                         Library:PixelCenter(ValueLabel, 0)
                         Library:Embolden(ValueLabel)
@@ -7560,6 +7560,7 @@ local Library do
                 Page = self.Page,
                 Section = self,
 
+                Name = Data.Name or Data.name,
                 Flag = Data.Flag or Data.flag or Library:NextFlag(),
                 Default = Data.Default or Data.default or "",
                 Callback = Data.Callback or Data.callback or function() end,
@@ -7590,7 +7591,7 @@ local Library do
                     BackgroundTransparency = 1,
                     Position = UDim2New(0, 1, 0, 1),
                     BorderColor3 = FromRGB(0, 0, 0),
-                    Size = UDim2New(1, 0, 0, AfterLabel and 10 or 20),
+                    Size = UDim2New(1, 0, 0, Textbox.Name and 38 or (AfterLabel and 10 or 20)),
                     BorderSizePixel = 0,
                     BackgroundColor3 = Library.Theme["Element"]
                 })
@@ -7604,8 +7605,8 @@ local Library do
                     BorderColor3 = FromRGB(0, 0, 0),
                     Text = "",
                     ClipsDescendants = true,
-                    Size = UDim2New(1, -25, 0, 20),
-                    Position = UDim2New(0, 17, 0, AfterLabel and -20 or 0),
+                    Size = UDim2New(1, -25, 0, Textbox.Name and 21 or 20),
+                    Position = UDim2New(0, 17, 0, Textbox.Name and 17 or (AfterLabel and -20 or 0)),
                     BorderSizePixel = 2,
                     PlaceholderColor3 = Library.Theme["Inactive Text"],
                     CursorPosition = -1,
@@ -7638,6 +7639,26 @@ local Library do
                     Name = "\0",
                     PaddingLeft = UDimNew(0, 8)
                 })
+
+                if Textbox.Name then
+                    Items["Text"] = Instances:Create("TextLabel", {
+                        Theme = {TextColor3 = "Text"},
+                        Parent = Items["Textbox"].Instance,
+                        Name = "\0",
+                        FontFace = Library.MenuFont,
+                        TextColor3 = Library.Theme["Text"],
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        Text = Textbox.Name,
+                        Size = UDim2New(0, 0, 0, 13),
+                        Position = UDim2New(0, 17, 0, -2),
+                        BackgroundTransparency = 1,
+                        TextXAlignment = Enum.TextXAlignment.Left,
+                        BorderSizePixel = 0,
+                        AutomaticSize = Enum.AutomaticSize.X,
+                        TextSize = 12,
+                        BackgroundColor3 = FromRGB(255, 255, 255)
+                    })
+                end
             end
 
             if Textbox.Multiline then
