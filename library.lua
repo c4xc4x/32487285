@@ -4786,7 +4786,7 @@ local Library do
 
             Library.NoTargetImage = Library.NoTargetImage or "rbxassetid://76663710403159"
 
-            local Items = Library:CreatePanel("Indicator", 288, UDim2New(0.014, 0, 0.55, 0), nil, Vector2New(240, 120)) do
+            local Items = Library:CreatePanel("Indicator", 230, UDim2New(0.014, 0, 0.55, 0), nil, Vector2New(200, 120)) do
 
                 local PanelPad = Items["Content"].Instance:FindFirstChildOfClass("UIPadding")
                 if PanelPad then
@@ -4834,7 +4834,7 @@ local Library do
                 -- FIX: menos hueco entre la fila del avatar y la barra (antes 14px)
                 local IndicatorList = ElementsHolder:FindFirstChildOfClass("UIListLayout")
                 if IndicatorList then
-                    IndicatorList.Padding = UDimNew(0, 4)
+                    IndicatorList.Padding = UDimNew(0, 8)
                 end
                 task.defer(FitSection)
 
@@ -4925,13 +4925,26 @@ local Library do
                     return Indicator.InventoryVisible and Library.Theme["Accent"] or Library.Theme["Text"]
                 end})
 
-                Items["Bar"] = Instances:Create("Frame", {
-                    Theme = {BackgroundColor3 = "Element 2"},
+                -- wrapper gives the health bar free space around its borders
+                Items["BarHolder"] = Instances:Create("Frame", {
                     Parent = ElementsHolder,
                     Name = "\0",
                     LayoutOrder = 2,
+                    BackgroundTransparency = 1,
                     BorderColor3 = FromRGB(0, 0, 0),
-                    Size = UDim2New(1, 0, 0, 10),
+                    Size = UDim2New(1, 0, 0, 20),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+
+                Items["Bar"] = Instances:Create("Frame", {
+                    Theme = {BackgroundColor3 = "Element 2"},
+                    Parent = Items["BarHolder"].Instance,
+                    Name = "\0",
+                    AnchorPoint = Vector2New(0.5, 0.5),
+                    Position = UDim2New(0.5, 0, 0.5, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(1, -10, 0, 12),
                     BorderSizePixel = 0,
                     ClipsDescendants = true,
                     BackgroundColor3 = Library.Theme["Element 2"]
