@@ -97,6 +97,9 @@ local Library do
         -- dragging / resizing. Off by default; set Library.PixelSnap = true before building to use it.
         PixelSnap = false,
         Deferred = { },
+        HiddenStrokes = { },
+        StrokesOff = false,
+        StrokesOffUntil = 0,
 
         DropdownIcon = { "+", "-" },
 
@@ -708,6 +711,10 @@ local Library do
                     return
                 end
 
+                if Library.HoldTextStrokes and (Target.Magnitude > 2 or (Target - Current).Magnitude > 1) then
+                    Library:HoldTextStrokes()
+                end
+
                 if Dragging then
                     UpdateTarget()
                 end
@@ -809,6 +816,10 @@ local Library do
                 if not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
                     Stop()
                     return
+                end
+
+                if Library.HoldTextStrokes then
+                    Library:HoldTextStrokes()
                 end
 
                 local Horizontal = CurrentSide == "L" or CurrentSide == "R"
@@ -991,9 +1002,53 @@ local Library do
             end
         end
 
+        -- While the window is being dragged / resized the text outlines (one UIStroke per label, hundreds of them)
+        -- are switched off, because moving that many strokes is what makes the drag lag. They come back as soon
+        -- as the movement stops.
+        Library.SetTextStrokes = function(self, Enabled)
+            if Enabled then
+                for Stroke in Library.HiddenStrokes do
+                    if Stroke.Parent then
+                        Stroke.Enabled = true
+                    end
+                    Library.HiddenStrokes[Stroke] = nil
+                end
+
+                Library.StrokesOff = false
+                return
+            end
+
+            if Library.StrokesOff or not Library.Holder then
+                return
+            end
+
+            Library.StrokesOff = true
+
+            for _, Object in Library.Holder.Instance:GetDescendants() do
+                if Object:IsA("UIStroke") and Object.Enabled and Object.ApplyStrokeMode == Enum.ApplyStrokeMode.Contextual then
+                    local Parent = Object.Parent
+                    if Parent and (Parent:IsA("TextLabel") or Parent:IsA("TextButton") or Parent:IsA("TextBox")) then
+                        Object.Enabled = false
+                        Library.HiddenStrokes[Object] = true
+                    end
+                end
+            end
+        end
+
+        Library.HoldTextStrokes = function(self)
+            Library.StrokesOffUntil = os.clock() + 0.25
+            if not Library.StrokesOff then
+                Library:SetTextStrokes(false)
+            end
+        end
+
         local SnapWorker = {Name = "snap_worker", Connection = nil}
         TableInsert(Library.Connections, SnapWorker)
         SnapWorker.Connection = RunService.Heartbeat:Connect(function()
+            if Library.StrokesOff and os.clock() > Library.StrokesOffUntil then
+                Library:SetTextStrokes(true)
+            end
+
             if next(Library.SnapDirty) == nil and not Library.SnapPendingAll and next(Library.Deferred) == nil then
                 return
             end
@@ -5623,7 +5678,6 @@ local Library do
                             Snapping = false
                         end
                     end
-                    Frame:GetPropertyChangedSignal("AbsolutePosition"):Connect(SnapMain)
                     Frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(SnapMain)
                 end
 
