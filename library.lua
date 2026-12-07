@@ -82,6 +82,7 @@ local Library do
         TextShiftObjects = setmetatable({ }, {__mode = "k"}),
 
         SnapState = setmetatable({ }, {__mode = "k"}),
+        SnapFns = setmetatable({ }, {__mode = "k"}),
 
         GlowTransparency = 0.85,
 
@@ -423,7 +424,7 @@ local Library do
                 local Snapping = false
                 local Applied = {X = 0, Y = 0}
                 Library.SnapState[Inst] = Applied
-                Inst:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
+                local SnapFn = function()
                     if Snapping then return end
                     local Parent = Inst.Parent
                     if not Parent or Parent:FindFirstChildOfClass("UIListLayout") or Parent:FindFirstChildOfClass("UIGridLayout") then
@@ -440,7 +441,12 @@ local Library do
                         Applied.X, Applied.Y = DX, DY
                         Snapping = false
                     end
-                end)
+                end
+
+                Library.SnapFns[Inst] = SnapFn
+                Inst:GetPropertyChangedSignal("AbsolutePosition"):Connect(SnapFn)
+                Inst:GetPropertyChangedSignal("AbsoluteSize"):Connect(SnapFn)
+                Inst:GetPropertyChangedSignal("FontFace"):Connect(function() task.defer(SnapFn) end)
             end
 
             return NewItem
@@ -844,12 +850,42 @@ local Library do
     end
 
     local CustomFont = { } do
+        local ValidTtf = function(Path)
+            if not isfile(Path) then
+                return false
+            end
+
+            local Ok, Raw = pcall(readfile, Path)
+            if not Ok or type(Raw) ~= "string" or #Raw < 1000 then
+                return false
+            end
+
+            local Head = Raw:sub(1, 4)
+            return Head == "\0\1\0\0" or Head == "OTTO" or Head == "true" or Head == "ttcf"
+        end
+
         function CustomFont:New(Name, Weight, Style, Data)
             local TtfPath = `{Library.Folders.Fonts}/{Data.Id}.ttf`
             local FontPath = `{Library.Folders.Fonts}/{Data.Id}.font`
 
-            if not isfile(TtfPath) or #readfile(TtfPath) < 1000 then
-                writefile(TtfPath, game:HttpGet(Data.Url))
+            -- a bad / partial download used to stay cached forever (only the size was checked),
+            -- which made the text render wrong on some runs. Validate the header and retry.
+            if not ValidTtf(TtfPath) then
+                for Attempt = 1, 3 do
+                    local Ok, Raw = pcall(game.HttpGet, game, Data.Url)
+                    if Ok and type(Raw) == "string" and #Raw > 1000 then
+                        pcall(writefile, TtfPath, Raw)
+                        if ValidTtf(TtfPath) then
+                            break
+                        end
+                    end
+                    task.wait(0.25 * Attempt)
+                end
+            end
+
+            if not ValidTtf(TtfPath) then
+                warn("[pchaxx13] could not load font " .. Name .. ", using a fallback font")
+                return Font.fromEnum(Enum.Font.Code)
             end
 
             local FontData = {
@@ -890,6 +926,28 @@ local Library do
         Library.TitleFont = Tahoma
 
         Library.TextOutlines = setmetatable({ }, {__mode = "k"})
+
+        -- re-applies the text shift + pixel snap on every label. Fonts and AutomaticSize labels settle
+        -- a few frames after creation, so this is run after build, on open and on tab changes.
+        Library.RefreshText = function(self)
+            for Object, Data in Library.TextShiftObjects do
+                if Object.Parent then
+                    Library:ApplyTextShift(Object, Data)
+                end
+            end
+
+            for _, Fn in Library.SnapFns do
+                task.spawn(Fn)
+            end
+        end
+
+        Library.QueueRefreshText = function(self)
+            for _, Delay in {0, 0.1, 0.4, 1.2} do
+                task.delay(Delay, function()
+                    Library:RefreshText()
+                end)
+            end
+        end
 
         Library.AddTextOutline = function(self, Label, Transparency)
             Transparency = Transparency or 0.35
@@ -5751,6 +5809,7 @@ local Library do
                 if Bool and Library.KeyList then Library.KeyList:UpdateSize() end
                 if Library.PlayerListObj then Library.PlayerListObj:Apply() end
                 if Library.LuaObj then Library.LuaObj:Apply() end
+                if Library.QueueRefreshText then Library:QueueRefreshText() end
                 if Library.PreviewObj then Library.PreviewObj:Apply() end
                 if Library.ThemeObj then Library.ThemeObj:Apply() end
                 if Library.SettingsObj then Library.SettingsObj:Apply() end
@@ -5909,6 +5968,7 @@ local Library do
 
                 Items["PageContent"].Instance.Visible = Bool
                 Items["PageContent"].Instance.Parent = Bool and Page.Window.Items["MainFrame"].Instance or Library.UnusedHolder.Instance
+                if Bool and Library.QueueRefreshText then Library:QueueRefreshText() end
 
                 if Bool and not Was then
                     Library:FadeContent(Items["PageContent"].Instance, 0.30)
@@ -6113,6 +6173,7 @@ local Library do
 
                 Items["PageContent"].Instance.Visible = Bool
                 Items["PageContent"].Instance.Parent = Bool and Page.Page.Items["PageContent"].Instance or Library.UnusedHolder.Instance
+                if Bool and Library.QueueRefreshText then Library:QueueRefreshText() end
 
                 if Bool and not Was then
                     Library:FadeContent(Items["PageContent"].Instance, 0.10)
@@ -6223,7 +6284,7 @@ local Library do
                     ZIndex = 5,
                     TextXAlignment = Enum.TextXAlignment.Center,
                     AnchorPoint = Vector2New(0, 0.5),
-                    Position = UDim2New(0, 10, 0, -2),
+                    Position = UDim2New(0, 10, 0, -4),
                     Size = UDim2New(0, 0, 0, 14),
                     AutomaticSize = Enum.AutomaticSize.X,
                     BorderSizePixel = 0,
