@@ -4782,7 +4782,7 @@ local Library do
                 OffScreen = false
             }
 
-            local AVATAR = 64
+            local AVATAR = 46
 
             Library.NoTargetImage = Library.NoTargetImage or "rbxassetid://76663710403159"
 
@@ -4791,6 +4791,7 @@ local Library do
                 local PanelPad = Items["Content"].Instance:FindFirstChildOfClass("UIPadding")
                 if PanelPad then
                     PanelPad.PaddingTop = UDimNew(0, 13)
+                    PanelPad.PaddingBottom = UDimNew(0, 3)
                 end
 
                 Items["Holder"] = Instances:Create("Frame", {
@@ -4813,10 +4814,18 @@ local Library do
                 Section.Items["Outline"].Instance.Size = UDim2New(1, 0, 0, 100)
                 Items["Section"] = Section
 
+                -- no scrollbar in the indicator (removes the black line next to the health bar)
+                do
+                    local Scroller = Section.Items["Elements"].Instance
+                    Scroller.ScrollBarThickness = 0
+                    Scroller.ScrollingEnabled = false
+                    Scroller.Size = UDim2New(1, 0, 1, -(Library.SectionHeader + 2))
+                end
+
                 local ElementsHolder = Section.Items["ElementsHolder"].Instance
                 local FitSection = function()
                     -- FIX: antes sobraban ~11px abajo. Altura real = header + padding + contenido + padding inferior
-                    local Height = ElementsHolder.AbsoluteSize.Y + Library.SectionHeader + 18
+                    local Height = ElementsHolder.AbsoluteSize.Y + Library.SectionHeader + 10
                     Section.Items["Outline"].Instance.Size = UDim2New(1, 0, 0, Height)
                     Items["Holder"].Instance.Size = UDim2New(1, 0, 0, Height + 2)
                 end
@@ -4825,7 +4834,7 @@ local Library do
                 -- FIX: menos hueco entre la fila del avatar y la barra (antes 14px)
                 local IndicatorList = ElementsHolder:FindFirstChildOfClass("UIListLayout")
                 if IndicatorList then
-                    IndicatorList.Padding = UDimNew(0, 6)
+                    IndicatorList.Padding = UDimNew(0, 4)
                 end
                 task.defer(FitSection)
 
@@ -6223,11 +6232,14 @@ local Library do
         Library.Page = function(self, Data)
             Data = Data or { }
 
+            -- If an Icon id is given, use it. Otherwise use the automatic icon for this tab slot.
             local TabIcon = Data.Icon or Data.icon
-            local AutoIcon = Library.TabIcons[#self.Pages + 1]
 
-            if AutoIcon and not (Data.NoAutoIcon or Data.noautoicon) then
-                TabIcon = Library:GetIcon(AutoIcon) or TabIcon
+            if TabIcon == nil then
+                local AutoIcon = Library.TabIcons[#self.Pages + 1]
+                if AutoIcon then
+                    TabIcon = Library:GetIcon(AutoIcon)
+                end
             elseif type(TabIcon) == "string" and Library.Icons[TabIcon] then
                 TabIcon = Library:GetIcon(TabIcon)
             end
@@ -8813,7 +8825,7 @@ local Library do
     end
 
     Library.CreateSettingsPage = function(self, Window, KeybindList, Watermark)
-        local SettingsPage = Window:Page({Icon = "rbxassetid://124693018107383", NoAutoIcon = true})
+        local SettingsPage = Window:Page({Icon = "rbxassetid://124693018107383"})
 
         local TabIcons = {
             Menu = "rbxassetid://124693018107383",
