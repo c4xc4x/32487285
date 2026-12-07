@@ -83,6 +83,8 @@ local Library do
 
         SnapState = setmetatable({ }, {__mode = "k"}),
         SnapFns = setmetatable({ }, {__mode = "k"}),
+        SnapDirty = { },
+        LastInteract = 0,
 
         GlowTransparency = 0.85,
 
@@ -467,10 +469,10 @@ local Library do
                     end
                 end
 
+                -- no signals per label (hundreds of them made dragging / resizing / tab changes lag):
+                -- labels are snapped in small batches by Library's snap worker instead
                 Library.SnapFns[Inst] = SnapFn
-                Inst:GetPropertyChangedSignal("AbsolutePosition"):Connect(function() SnapFn() end)
-                Inst:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() SnapFn() end)
-                Inst:GetPropertyChangedSignal("FontFace"):Connect(function() task.defer(SnapFn) end)
+                Library.SnapDirty[Inst] = true
             end
 
             return NewItem
@@ -951,27 +953,67 @@ local Library do
 
         Library.TextOutlines = setmetatable({ }, {__mode = "k"})
 
-        -- re-applies the text shift + pixel snap on every label. Fonts and AutomaticSize labels settle
-        -- a few frames after creation, so this is run after build, on open and on tab changes.
+        -- marks every label to be re-snapped to whole pixels. The work itself is done by the worker below,
+        -- a few labels per frame and never while the window is being dragged / resized.
         Library.RefreshText = function(self)
-            for Object, Data in Library.TextShiftObjects do
-                if Object.Parent then
-                    Library:ApplyTextShift(Object, Data)
-                end
-            end
+            local Unused = Library.UnusedHolder and Library.UnusedHolder.Instance
 
-            for _, Fn in Library.SnapFns do
-                task.spawn(Fn, true)
+            for Inst in Library.SnapFns do
+                if not Inst.Parent then
+                    Library.SnapFns[Inst] = nil
+                    Library.SnapDirty[Inst] = nil
+                elseif not (Unused and Inst:IsDescendantOf(Unused)) then
+                    Library.SnapDirty[Inst] = true
+                end
             end
         end
 
         Library.QueueRefreshText = function(self)
-            for _, Delay in {0, 0.1, 0.4, 1.2} do
+            Library.RefreshToken = (Library.RefreshToken or 0) + 1
+            local Token = Library.RefreshToken
+
+            for _, Delay in {0.05, 0.6} do
                 task.delay(Delay, function()
-                    Library:RefreshText()
+                    if Token == Library.RefreshToken then
+                        Library:RefreshText()
+                    end
                 end)
             end
         end
+
+        local SnapWorker = {Name = "snap_worker", Connection = nil}
+        TableInsert(Library.Connections, SnapWorker)
+        SnapWorker.Connection = RunService.Heartbeat:Connect(function()
+            if next(Library.SnapDirty) == nil and not Library.SnapPendingAll then
+                return
+            end
+
+            if os.clock() - Library.LastInteract < 0.2 then
+                return
+            end
+
+            if Library.SnapPendingAll then
+                Library.SnapPendingAll = false
+                Library:RefreshText()
+            end
+
+            local Unused = Library.UnusedHolder and Library.UnusedHolder.Instance
+            local Count = 0
+
+            for Inst in Library.SnapDirty do
+                Library.SnapDirty[Inst] = nil
+
+                local Fn = Library.SnapFns[Inst]
+                if Fn and Inst.Parent and not (Unused and Inst:IsDescendantOf(Unused)) then
+                    pcall(Fn)
+                end
+
+                Count += 1
+                if Count >= 120 then
+                    break
+                end
+            end
+        end)
 
         Library.AddTextOutline = function(self, Label, Transparency)
             Transparency = Transparency or 0.35
@@ -1240,6 +1282,8 @@ local Library do
                     Library.KeyList:UpdateSize()
                 end)
             end
+
+            if Library.QueueRefreshText then Library:QueueRefreshText() end
 
             return true
         end
@@ -5538,14 +5582,10 @@ local Library do
                 Items["MainFrame"]:MakeResizeable(Vector2New(620, 400), Vector2New(9999, 9999), {Thickness = 4})
 
                 do
-                    local Pending = false
-                    Items["MainFrame"].Instance:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-                        if Pending then return end
-                        Pending = true
-                        task.delay(0.15, function()
-                            Pending = false
-                            if Library.RefreshText then Library:RefreshText() end
-                        end)
+                    local Frame = Items["MainFrame"].Instance
+                    Frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+                        Library.LastInteract = os.clock()
+                        Library.SnapPendingAll = true
                     end)
                 end
 
@@ -6400,7 +6440,7 @@ local Library do
 
             local Update = function()
                 local Free = Parent.AbsoluteSize.X - Left - Reserve()
-                Text.Size = UDim2New(0, math.max(MathFloor(Free), 0), 0, 13)
+                Text.Size = UDim2New(0, math.max(MathFloor(Free), 0), Text.Size.Y.Scale, Text.Size.Y.Scale == 1 and 0 or 13)
             end
 
             Library:Connect(Parent:GetPropertyChangedSignal("AbsoluteSize"), Update)
@@ -6476,8 +6516,9 @@ local Library do
                     TextColor3 = Library.Theme["Text"],
                     BorderColor3 = FromRGB(0, 0, 0),
                     Text = Toggle.Name,
-                    Size = UDim2New(0, 0, 0, 13),
-                    Position = UDim2New(0, 17, 0, -2),
+                    Size = UDim2New(0, 0, 1, 0),
+                    Position = UDim2New(0, 17, 0, Library.ToggleTextOffset or 0),
+                    TextYAlignment = Enum.TextYAlignment.Center,
                     BackgroundTransparency = 1,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     BorderSizePixel = 0,
