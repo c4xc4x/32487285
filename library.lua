@@ -4834,7 +4834,7 @@ local Library do
                 -- FIX: menos hueco entre la fila del avatar y la barra (antes 14px)
                 local IndicatorList = ElementsHolder:FindFirstChildOfClass("UIListLayout")
                 if IndicatorList then
-                    IndicatorList.Padding = UDimNew(0, 8)
+                    IndicatorList.Padding = UDimNew(0, 6)
                 end
                 task.defer(FitSection)
 
@@ -4932,7 +4932,7 @@ local Library do
                     LayoutOrder = 2,
                     BackgroundTransparency = 1,
                     BorderColor3 = FromRGB(0, 0, 0),
-                    Size = UDim2New(1, 0, 0, 20),
+                    Size = UDim2New(1, 0, 0, 18),
                     BorderSizePixel = 0,
                     BackgroundColor3 = FromRGB(255, 255, 255)
                 })
