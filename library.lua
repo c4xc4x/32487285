@@ -4809,7 +4809,7 @@ local Library do
                     SubPages = { }
                 }, Library.Pages)
 
-                local Section = Library.Pages.Section(FakePage, {Name = "Info"})
+                local Section = Library.Pages.Section(FakePage, {Name = "Info", NoAccentScroll = true})
                 Section.Items["Outline"].Instance.Size = UDim2New(1, 0, 0, 100)
                 Items["Section"] = Section
 
@@ -5975,6 +5975,22 @@ local Library do
                     Theme = {BackgroundColor3 = "Accent"}
                 })
 
+                Instances:Create("ImageLabel", {
+                    Theme = {ImageColor3 = "Glow"},
+                    Parent = Items["TopLine"].Instance,
+                    Name = "\0",
+                    ImageColor3 = Library.Theme["Glow"],
+                    ScaleType = Enum.ScaleType.Slice,
+                    ImageTransparency = Library.GlowTransparency,
+                    Size = UDim2New(1, 25, 1, 25),
+                    AnchorPoint = Vector2New(0.5, 0.5),
+                    Image = "http://www.roblox.com/asset/?id=18245826428",
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0.5, 0, 0.5, 0),
+                    BorderSizePixel = 0,
+                    SliceCenter = Rect.new(Vector2.new(21, 21), Vector2.new(79, 79))
+                })
+
                 Items["SubPages"] = Instances:Create("Frame", {
                     Parent = Items["Top"].Instance,
                     Name = "\0",
@@ -6652,7 +6668,8 @@ local Library do
                     ZIndex = 1,
                     BorderSizePixel = 0,
                     CanvasSize = UDim2New(0, 0, 0, 0),
-                    ScrollBarImageColor3 = FromRGB(0, 0, 0),
+                    ScrollBarImageColor3 = Data.NoAccentScroll and FromRGB(0, 0, 0) or Library.Theme["Accent"],
+                    Theme = (not Data.NoAccentScroll) and {ScrollBarImageColor3 = "Accent"} or nil,
                     MidImage = "rbxassetid://81680855285439",
                     BorderColor3 = FromRGB(0, 0, 0),
                     ScrollBarThickness = 2,
