@@ -620,6 +620,9 @@ local Library do
             end
         end
 
+        -- Dragging: no smoothing and no stored "Dragging" flag that can get stuck. While the button is held the
+        -- window follows the pointer 1:1 in whole pixels; the loop only exists during the drag and stops by itself
+        -- the moment the button is released (polled every frame), so it can never stay stuck.
         Instances.MakeDraggable = function(self)
             if not self.Instance then
                 return
@@ -627,116 +630,88 @@ local Library do
 
             local Gui = self.Instance
 
-            local Dragging = false
-            local Pointer = Vector2New(0, 0)
-            local PointerStart = Vector2New(0, 0)
+            local Active = nil
+            local Connection = nil
+            local StartPointer = Vector2New(0, 0)
+            local StartPosition = Gui.Position
+            local StartAbsolute = Vector2New(0, 0)
 
-            local BasePosition = Gui.Position
-            local BaseAbsolute = Vector2New(0, 0)
-
-            local Target = nil
-            local Current = Vector2New(0, 0)
-
-            local Smoothness = 24
-
-            local UpdateTarget = function()
-                local Desired = BaseAbsolute + (Pointer - PointerStart)
-                local Parent = Gui.Parent
-
-                if Parent and Parent:IsA("GuiBase2d") then
-                    local Min = Parent.AbsolutePosition
-                    local Max = Min + Parent.AbsoluteSize - Gui.AbsoluteSize
-
-                    Desired = Vector2New(
-                        MathClamp(Desired.X, Min.X, math.max(Min.X, Max.X)),
-                        MathClamp(Desired.Y, Min.Y, math.max(Min.Y, Max.Y))
-                    )
+            local GetPointer = function(Input)
+                if Input.UserInputType == Enum.UserInputType.Touch then
+                    return Vector2New(Input.Position.X, Input.Position.Y)
                 end
 
-                Target = Desired - BaseAbsolute
+                return UserInputService:GetMouseLocation()
             end
 
-            local InputChanged
-
-            self:Connect("InputBegan", function(Input)
-                if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
-                    if Gui:GetAttribute("PandoraResizing") then
-                        return
-                    end
-
-                    Dragging = true
-
-                    PointerStart = Vector2New(Input.Position.X, Input.Position.Y)
-                    Pointer = PointerStart
-
-                    BasePosition = Gui.Position
-                    BaseAbsolute = Gui.AbsolutePosition
-
-                    Current = Vector2New(0, 0)
-                    Target = Vector2New(0, 0)
-
-                    if InputChanged then
-                        return
-                    end
-
-                    InputChanged = Input.Changed:Connect(function()
-                        if Input.UserInputState == Enum.UserInputState.End then
-                            Dragging = false
-                            InputChanged:Disconnect()
-                            InputChanged = nil
-                        end
-                    end)
+            local Stop = function()
+                if Connection then
+                    Connection:Disconnect()
+                    Connection = nil
                 end
-            end)
 
-            Library:Connect(UserInputService.InputChanged, function(Input)
-                if Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch then
-                    if Dragging then
-                        Pointer = Vector2New(Input.Position.X, Input.Position.Y)
-                    end
-                end
-            end)
+                Active = nil
+            end
 
-            Library:Connect(RunService.RenderStepped, function(DeltaTime)
-                LPH_ATTRIBUTES(VM(NONE))
+            local Step = function()
+                local Input = Active
 
-                if Gui:GetAttribute("PandoraResizing") then
-                    Dragging = false
-                    Target = nil
-                    Current = Vector2New(0, 0)
+                if not Input or not Gui.Parent or Gui:GetAttribute("PandoraResizing") then
+                    Stop()
                     return
                 end
 
-                if not Target then
+                local Ended = Input.UserInputState == Enum.UserInputState.End
+                if Input.UserInputType == Enum.UserInputType.MouseButton1 then
+                    Ended = Ended or not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+                end
+
+                if Ended then
+                    Stop()
                     return
                 end
 
-                if Library.HoldTextStrokes and (Target.Magnitude > 2 or (Target - Current).Magnitude > 1) then
+                local Delta = GetPointer(Input) - StartPointer
+
+                local Parent = Gui.Parent
+                if Parent:IsA("GuiBase2d") then
+                    local Min = Parent.AbsolutePosition
+                    local Max = Min + Parent.AbsoluteSize - Gui.AbsoluteSize
+                    local Desired = StartAbsolute + Delta
+
+                    Delta = Vector2New(
+                        MathClamp(Desired.X, Min.X, math.max(Min.X, Max.X)),
+                        MathClamp(Desired.Y, Min.Y, math.max(Min.Y, Max.Y))
+                    ) - StartAbsolute
+                end
+
+                if Delta.Magnitude > 2 and Library.HoldTextStrokes then
                     Library:HoldTextStrokes()
                 end
 
-                if Dragging then
-                    UpdateTarget()
-                end
-
-                local Alpha = 1 - math.exp(-DeltaTime * Smoothness)
-                Current = Current:Lerp(Target, Alpha)
-
-                local Finished = false
-
-                if not Dragging and (Target - Current).Magnitude < 0.25 then
-                    Current = Target
-                    Finished = true
-                end
-
                 Gui.Position = UDim2New(
-                    BasePosition.X.Scale, BasePosition.X.Offset + Current.X,
-                    BasePosition.Y.Scale, BasePosition.Y.Offset + Current.Y
+                    StartPosition.X.Scale, StartPosition.X.Offset + MathFloor(Delta.X + 0.5),
+                    StartPosition.Y.Scale, StartPosition.Y.Offset + MathFloor(Delta.Y + 0.5)
                 )
+            end
 
-                if Finished then
-                    Target = nil
+            self:Connect("InputBegan", function(Input)
+                if Input.UserInputType ~= Enum.UserInputType.MouseButton1 and Input.UserInputType ~= Enum.UserInputType.Touch then
+                    return
                 end
+
+                if Gui:GetAttribute("PandoraResizing") then
+                    return
+                end
+
+                Stop()
+
+                Active = Input
+                StartPointer = GetPointer(Input)
+                StartPosition = Gui.Position
+                StartAbsolute = Gui.AbsolutePosition
+
+                Connection = RunService.RenderStepped:Connect(Step)
             end)
         end
 
