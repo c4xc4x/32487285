@@ -7,8 +7,6 @@ if not LPH_OBFUSCATED then
     FAST, NONE = 0, 0
 end
 
-LPH_ATTRIBUTES(ERROR_HANDLING(false), PRESET(FAST))
-
 do
     local env = (getgenv and getgenv()) or _G
     if not env.__pcx_compat then
@@ -1099,16 +1097,21 @@ local Library do
         --
         -- Library:RestoreStrokes() re-enables every text outline and re-creates missing ones.
         -- It runs every frame while dragging/resizing (see HoldTextStrokes) and twice per second otherwise.
-        Library.RestoreStrokes = function(self)
+        -- PERF FIX: the full GetDescendants() scan of the whole UI used to run twice per second, which caused
+        -- a visible hitch every 0.5s. Nothing disables strokes anymore (HideStrokesWhileMoving = false), so the
+        -- periodic call is now light (only Library.TextOutlines). Pass Full = true to force the old full scan.
+        Library.RestoreStrokes = function(self, Full)
             if Library.HideStrokesWhileMoving or not Library.Holder then return end
-            local Holders = {Library.Holder, Library.UnusedHolder}
-            for _, Holder in Holders do
-                if not Holder or not Holder.Instance then continue end
-                for _, Object in Holder.Instance:GetDescendants() do
-                    if Object:IsA("UIStroke") then
-                        local P = Object.Parent
-                        if P and (P:IsA("TextLabel") or P:IsA("TextButton") or P:IsA("TextBox")) and not Object.Enabled then
-                            Object.Enabled = true
+            if Full then
+                local Holders = {Library.Holder, Library.UnusedHolder}
+                for _, Holder in Holders do
+                    if not Holder or not Holder.Instance then continue end
+                    for _, Object in Holder.Instance:GetDescendants() do
+                        if Object:IsA("UIStroke") then
+                            local P = Object.Parent
+                            if P and (P:IsA("TextLabel") or P:IsA("TextButton") or P:IsA("TextBox")) and not Object.Enabled then
+                                Object.Enabled = true
+                            end
                         end
                     end
                 end
@@ -1151,7 +1154,7 @@ local Library do
 
             if os.clock() - (Library.LastStrokeRestore or 0) > 0.5 then
                 Library.LastStrokeRestore = os.clock()
-                pcall(function() Library:RestoreStrokes() end)
+                pcall(function() Library:RestoreStrokes(false) end)
             end
 
             if next(Library.SnapDirty) == nil and not Library.SnapPendingAll and next(Library.Deferred) == nil then
