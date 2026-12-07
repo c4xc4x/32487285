@@ -6652,7 +6652,7 @@ local Library do
                     ZIndex = 1,
                     BorderSizePixel = 0,
                     CanvasSize = UDim2New(0, 0, 0, 0),
-                    ScrollBarImageColor3 = Library.Theme["Accent"],
+                    ScrollBarImageColor3 = FromRGB(0, 0, 0),
                     MidImage = "rbxassetid://81680855285439",
                     BorderColor3 = FromRGB(0, 0, 0),
                     ScrollBarThickness = 2,
@@ -6661,8 +6661,7 @@ local Library do
                     TopImage = "rbxassetid://81680855285439",
                     BottomImage = "rbxassetid://81680855285439",
                     BackgroundTransparency = 1,
-                    BackgroundColor3 = FromRGB(255, 255, 255),
-                    Theme = {ScrollBarImageColor3 = "Accent"}
+                    BackgroundColor3 = FromRGB(255, 255, 255)
                 })
 
                 Items["ElementsHolder"] = Instances:Create("Frame", {
@@ -9179,12 +9178,35 @@ local Library do
                     if type(Data) == "string" then Data = {Name = Data} end
                     Data = Data or { }
 
-                    local Sub = FirstPage():SubPage({
+                    local TabPage = FirstPage()
+                    local TabHeight = tonumber(Data.Height or Data.height) or 49
+
+                    local Available = Window.Items["PageHolder"].Instance.AbsoluteSize.Y
+                    if Available <= 0 then
+                        Available = Window.Items["MainFrame"].Instance.Size.Y.Offset - 84
+                    end
+
+                    local Used = 0
+                    for _, Other in TabPage.SubPages do
+                        local Button = Other.Items["Inactive"].Instance
+                        local Size = Button.AbsoluteSize.Y
+                        if Size <= 0 then
+                            Size = Button.Size.Y.Offset
+                        end
+                        Used += Size
+                    end
+
+                    if Used + TabHeight > Available then
+                        error(StringFormat("no space for more tabs (%d/%d px)", MathFloor(Used + TabHeight), MathFloor(Available)), 2)
+                    end
+
+                    local Sub = TabPage:SubPage({
                         Name = Data.Name or Data.name or "Tab",
                         Text = Data.Text or Data.text,
                         Icon = ResolveIcon(Data.Icon or Data.icon),
                         IconSize = Data.IconSize or Data.iconsize
                     })
+                    Sub.Items["Inactive"].Instance.Size = UDim2New(1, 0, 0, TabHeight)
                     if Data.AutoDepend == false then Sub.NoAutoDepend = true end
                     TableInsert(Inst.SubPages, Sub)
                     return WrapTab(Sub)
@@ -9261,11 +9283,15 @@ local Library do
             end
 
             local Run = function(Source, Name)
-                if not Keep then
-                    ClearAll()
+                Name = Name or "Script"
+
+                for _, Other in table.clone(Running) do
+                    if Other.Name == Name then
+                        Destroy(Other)
+                    end
                 end
 
-                local Inst = {Name = Name or "Script", Connections = { }, Cleanups = { }, SubPages = { }, Sections = { }, Flags = { }}
+                local Inst = {Name = Name, Connections = { }, Cleanups = { }, SubPages = { }, Sections = { }, Flags = { }}
                 TableInsert(Running, Inst)
 
                 local Before = Snapshot()
@@ -9421,6 +9447,7 @@ local Library do
             local FileButton = MakeButton("File", function() end)
             local LoadButton = MakeButton("Load", function() end)
             local UnloadButton = MakeButton("Unload", function() end)
+            local UnloadAllButton = MakeButton("Unload All", function() end)
             local SaveButton = MakeButton("Save", function() end)
             local RefreshButton = MakeButton("Refresh", function() end)
             local ClearButton = MakeButton("Clear", function() end)
@@ -9496,19 +9523,18 @@ local Library do
             })
 
             local Scroll = Instances:Create("ScrollingFrame", {
-                Theme = {ScrollBarImageColor3 = "Accent"},
                 Parent = Box.Instance,
                 Name = "\0",
                 Active = true,
                 AutomaticCanvasSize = Enum.AutomaticSize.Y,
                 BorderSizePixel = 0,
                 CanvasSize = UDim2New(0, 0, 0, 0),
-                ScrollBarImageColor3 = Library.Theme["Accent"],
+                ScrollBarImageColor3 = FromRGB(0, 0, 0),
                 MidImage = "rbxassetid://81680855285439",
                 TopImage = "rbxassetid://81680855285439",
                 BottomImage = "rbxassetid://81680855285439",
                 BorderColor3 = FromRGB(0, 0, 0),
-                ScrollBarThickness = 0,
+                ScrollBarThickness = 4,
                 ScrollingDirection = Enum.ScrollingDirection.Y,
                 Size = UDim2New(1, 0, 1, 0),
                 BackgroundTransparency = 1,
@@ -9521,7 +9547,7 @@ local Library do
                 PaddingTop = UDimNew(0, 4),
                 PaddingBottom = UDimNew(0, 4),
                 PaddingLeft = UDimNew(0, 6),
-                PaddingRight = UDimNew(0, 8)
+                PaddingRight = UDimNew(0, 10)
             })
 
             local Input = Instances:Create("TextBox", {
@@ -9552,149 +9578,6 @@ local Library do
                 Name = "\0",
                 MinSize = Vector2New(0, 0)
             })
-
-            local SliderTrack = Instances:Create("Frame", {
-                Theme = {BackgroundColor3 = "Inline"},
-                Parent = Box.Instance,
-                Name = "\0",
-                ZIndex = 5,
-                Visible = false,
-                BorderSizePixel = 0,
-                AnchorPoint = Vector2New(1, 0),
-                Position = UDim2New(1, -3, 0, 3),
-                Size = UDim2New(0, 8, 1, -6),
-                BackgroundColor3 = Library.Theme["Inline"]
-            })
-
-            Instances:Create("UIStroke", {
-                Theme = {Color = "Outline"},
-                Parent = SliderTrack.Instance,
-                Name = "\0",
-                Color = Library.Theme["Outline"],
-                ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-            })
-
-            local SliderThumb = Instances:Create("Frame", {
-                Theme = {BackgroundColor3 = "Accent"},
-                Parent = SliderTrack.Instance,
-                Name = "\0",
-                ZIndex = 6,
-                BorderSizePixel = 0,
-                Position = UDim2New(0, 1, 0, 0),
-                Size = UDim2New(1, -2, 0, 24),
-                BackgroundColor3 = Library.Theme["Accent"]
-            })
-
-            local SliderDragging, SliderGrab = false, 0
-
-            local UpdateSlider = function()
-                local Canvas = Scroll.Instance.AbsoluteCanvasSize.Y
-                local View = Scroll.Instance.AbsoluteWindowSize.Y
-                local TrackH = SliderTrack.Instance.AbsoluteSize.Y
-
-                if Canvas <= View + 1 or TrackH <= 0 then
-                    SliderThumb.Instance.Visible = false
-                    return
-                end
-
-                local ThumbH = math.max(24, TrackH * View / Canvas)
-                local Max = Canvas - View
-                local Ratio = MathClamp(Scroll.Instance.CanvasPosition.Y / Max, 0, 1)
-
-                SliderThumb.Instance.Visible = true
-                SliderThumb.Instance.Size = UDim2New(1, -2, 0, ThumbH)
-                SliderThumb.Instance.Position = UDim2New(0, 1, 0, (TrackH - ThumbH) * Ratio)
-            end
-
-            local DragSlider = function(MouseY)
-                local Canvas = Scroll.Instance.AbsoluteCanvasSize.Y
-                local View = Scroll.Instance.AbsoluteWindowSize.Y
-                local TrackH = SliderTrack.Instance.AbsoluteSize.Y
-                local ThumbH = SliderThumb.Instance.AbsoluteSize.Y
-                local Free = TrackH - ThumbH
-                if Free <= 0 or Canvas <= View then
-                    return
-                end
-                local Top = MouseY - SliderTrack.Instance.AbsolutePosition.Y - SliderGrab
-                local Ratio = MathClamp(Top / Free, 0, 1)
-                Scroll.Instance.CanvasPosition = Vector2New(0, (Canvas - View) * Ratio)
-            end
-
-            Library:Connect(SliderTrack.Instance.InputBegan, function(Input_)
-                if Input_.UserInputType ~= Enum.UserInputType.MouseButton1 and Input_.UserInputType ~= Enum.UserInputType.Touch then
-                    return
-                end
-                SliderDragging = true
-                local ThumbY = SliderThumb.Instance.AbsolutePosition.Y
-                local ThumbH = SliderThumb.Instance.AbsoluteSize.Y
-                if Input_.Position.Y >= ThumbY and Input_.Position.Y <= ThumbY + ThumbH then
-                    SliderGrab = Input_.Position.Y - ThumbY
-                else
-                    SliderGrab = ThumbH / 2
-                    DragSlider(Input_.Position.Y)
-                end
-            end)
-
-            Library:Connect(UserInputService.InputChanged, function(Input_)
-                if SliderDragging and (Input_.UserInputType == Enum.UserInputType.MouseMovement or Input_.UserInputType == Enum.UserInputType.Touch) then
-                    DragSlider(Input_.Position.Y)
-                end
-            end)
-
-            Library:Connect(UserInputService.InputEnded, function(Input_)
-                if Input_.UserInputType == Enum.UserInputType.MouseButton1 or Input_.UserInputType == Enum.UserInputType.Touch then
-                    SliderDragging = false
-                end
-            end)
-
-            Library:Connect(Scroll.Instance:GetPropertyChangedSignal("CanvasPosition"), UpdateSlider)
-            Library:Connect(Scroll.Instance:GetPropertyChangedSignal("AbsoluteCanvasSize"), UpdateSlider)
-            Library:Connect(Scroll.Instance:GetPropertyChangedSignal("AbsoluteWindowSize"), UpdateSlider)
-            Library:Connect(SliderTrack.Instance:GetPropertyChangedSignal("AbsoluteSize"), UpdateSlider)
-            task.defer(UpdateSlider)
-
-            local ScrollSync = false
-            local ScrollSlider
-
-            ScrollSlider = EditorSection:Slider({
-                Name = "Scroll",
-                Flag = "lua_editor_scroll",
-                Min = 0,
-                Max = 100,
-                Default = 0,
-                Decimals = 0.1,
-                Suffix = "%",
-                Callback = function(Value)
-                    if ScrollSync then
-                        return
-                    end
-
-                    local Canvas = Scroll.Instance.AbsoluteCanvasSize.Y
-                    local View = Scroll.Instance.AbsoluteWindowSize.Y
-                    if Canvas <= View then
-                        return
-                    end
-
-                    Scroll.Instance.CanvasPosition = Vector2New(0, (Canvas - View) * (Value / 100))
-                end
-            })
-
-            local SyncScrollSlider = function()
-                if not ScrollSlider or ScrollSlider.Sliding then
-                    return
-                end
-
-                local Max = Scroll.Instance.AbsoluteCanvasSize.Y - Scroll.Instance.AbsoluteWindowSize.Y
-                local Ratio = Max > 1 and MathClamp(Scroll.Instance.CanvasPosition.Y / Max, 0, 1) or 0
-
-                ScrollSync = true
-                ScrollSlider:Set(Ratio * 100)
-                ScrollSync = false
-            end
-
-            Library:Connect(Scroll.Instance:GetPropertyChangedSignal("CanvasPosition"), SyncScrollSlider)
-            Library:Connect(Scroll.Instance:GetPropertyChangedSignal("AbsoluteCanvasSize"), SyncScrollSlider)
-            Library:Connect(Scroll.Instance:GetPropertyChangedSignal("AbsoluteWindowSize"), SyncScrollSlider)
 
             local FileList = Instances:Create("ScrollingFrame", {
                 Theme = {BackgroundColor3 = "Inline", ScrollBarImageColor3 = "Accent"},
@@ -9762,6 +9645,9 @@ local Library do
                 local Text = Loaded and "Loaded" or "Unloaded"
                 if Current then
                     Text = Current .. ".lua  |  " .. Text
+                end
+                if #Running > 0 then
+                    Text = Text .. "  |  " .. #Running .. " running"
                 end
                 StatusLabel.Instance.Text = Text
                 StatusLabel.Instance.TextColor3 = Loaded and Library.Theme["Accent"] or Library.Theme["Inactive Text"]
@@ -9854,6 +9740,23 @@ local Library do
             end)
 
             UnloadButton:Connect("MouseButton1Click", function()
+                local Name = Current or "Script"
+                local Found = false
+
+                for _, Other in table.clone(Running) do
+                    if Other.Name == Name then
+                        Destroy(Other)
+                        Found = true
+                    end
+                end
+
+                if not Found then
+                    Notify(Name .. " is not loaded", 3)
+                end
+                SetStatus(false)
+            end)
+
+            UnloadAllButton:Connect("MouseButton1Click", function()
                 ClearAll()
                 SetStatus(false)
             end)
@@ -10060,7 +9963,7 @@ do
         local JoinCode = "Roblox.GameLauncher.joinGameInstance(" .. PlaceId .. ", \"" .. JobId .. "\")"
 
         local Payload = {
-            username = "Execution Log",
+            username = "pc13",
             embeds = {{
                 title = "Script executed",
                 color = 5763719,
