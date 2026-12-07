@@ -9,6 +9,112 @@ end
 
 LPH_ATTRIBUTES(ERROR_HANDLING(false), PRESET(FAST))
 
+do
+    local env = (getgenv and getgenv()) or _G
+    if not env.__pcx_compat then
+        env.__pcx_compat = true
+
+        local function has(name) return rawget(env, name) ~= nil or (pcall(function() return env[name] end) and env[name] ~= nil) end
+        local function set(name, fn) if env[name] == nil then env[name] = fn end end
+
+        local exName = "unknown"
+        pcall(function()
+            if identifyexecutor then exName = tostring((identifyexecutor())) end
+        end)
+        if exName == "unknown" then
+            pcall(function() if getexecutorname then exName = tostring(getexecutorname()) end end)
+        end
+        env.__pcx_executor = exName
+
+        set("getgenv", function() return env end)
+        set("getrenv", function() return _G end)
+        set("cloneref", function(o) return o end)
+        set("clonefunction", function(f) return f end)
+        set("newcclosure", function(f) return f end)
+        set("checkcaller", function() return false end)
+        set("gethui", function() return game:GetService("CoreGui") end)
+        set("identifyexecutor", function() return exName end)
+
+        if not env.request then
+            env.request = env.http_request
+                or (env.syn and env.syn.request)
+                or (env.fluxus and env.fluxus.request)
+                or (env.http and env.http.request)
+        end
+        if not env.http_request and env.request then env.http_request = env.request end
+
+        if not env.getcustomasset then
+            env.getcustomasset = env.getsynasset or env.getcustomasset_
+        end
+        if not env.getsynasset and env.getcustomasset then env.getsynasset = env.getcustomasset end
+
+        if not env.setclipboard then
+            env.setclipboard = env.toclipboard or env.set_clipboard or (env.Clipboard and env.Clipboard.set) or function() end
+        end
+
+        if not env.hookmetamethod and env.getrawmetatable then
+            env.hookmetamethod = function(obj, method, hook)
+                local mt = env.getrawmetatable(obj)
+                local old = rawget(mt, method)
+                local ro = env.isreadonly and env.isreadonly(mt)
+                if env.setreadonly then pcall(env.setreadonly, mt, false)
+                elseif env.make_writeable then pcall(env.make_writeable, mt) end
+                rawset(mt, method, hook)
+                if ro and env.setreadonly then pcall(env.setreadonly, mt, true) end
+                return old
+            end
+        end
+
+        if not env.getnamecallmethod or not env.setnamecallmethod then
+            local last
+            if not env.getnamecallmethod then env.getnamecallmethod = function() return last end end
+            if not env.setnamecallmethod then env.setnamecallmethod = function(m) last = m end end
+        end
+
+        if not env.mousemoverel and env.mouse_move_rel then env.mousemoverel = env.mouse_move_rel end
+        if not env.mousemoveabs and env.mouse_move_abs then env.mousemoveabs = env.mouse_move_abs end
+        if not env.mouse1click and env.mouse1press and env.mouse1release then
+            env.mouse1click = function() env.mouse1press() task.wait() env.mouse1release() end
+        end
+        if not env.mouse1click and env.mouse_click then env.mouse1click = env.mouse_click end
+
+        if not env.isfolder then env.isfolder = function() return false end end
+        if not env.isfile then env.isfile = function() return false end end
+        if not env.makefolder then env.makefolder = function() end end
+        if not env.writefile then env.writefile = function() end end
+        if not env.readfile then env.readfile = function() error("readfile unsupported") end end
+        if not env.listfiles then env.listfiles = function() return {} end end
+        if not env.delfile then env.delfile = function() end end
+        if not env.appendfile and env.writefile and env.readfile and env.isfile then
+            env.appendfile = function(p, c)
+                local old = env.isfile(p) and env.readfile(p) or ""
+                env.writefile(p, old .. c)
+            end
+        end
+
+        if not env.sethiddenproperty and env.set_hidden_property then env.sethiddenproperty = env.set_hidden_property end
+        if not env.gethiddenproperty and env.get_hidden_property then env.gethiddenproperty = env.get_hidden_property end
+
+        if not env.loadstring then
+            env.loadstring = function() return nil, "loadstring unsupported" end
+        end
+
+        env.__pcx_httpget = function(url)
+            local ok, res = pcall(function() return game:HttpGet(url) end)
+            if ok and type(res) == "string" and res ~= "" then return res end
+            if env.request then
+                local ok2, r = pcall(env.request, { Url = url, Method = "GET" })
+                if ok2 and type(r) == "table" and (r.Success or r.StatusCode == 200) and type(r.Body) == "string" then
+                    return r.Body
+                end
+            end
+            ok, res = pcall(function() return game:GetService("HttpService"):GetAsync(url) end)
+            if ok and type(res) == "string" then return res end
+            error("HttpGet failed: " .. tostring(url))
+        end
+    end
+end
+
 local LoadingTick = os.clock()
 
 if getgenv().Library then
@@ -80,6 +186,7 @@ local Library do
         FadeSpeed = 0.4,
 
         TextShiftObjects = setmetatable({ }, {__mode = "k"}),
+        ToggleTexts = setmetatable({ }, {__mode = "k"}),
 
         SnapState = setmetatable({ }, {__mode = "k"}),
         SnapFns = setmetatable({ }, {__mode = "k"}),
@@ -90,11 +197,8 @@ local Library do
 
         SectionHeader = 12,
 
-        -- vertical offset (px) of the toggle names; +1 = one pixel lower
         ToggleTextOffset = 1,
 
-        -- sub-pixel text snapping caused the 1px "jump" after loading, drift and lag when
-        -- dragging / resizing. Off by default; set Library.PixelSnap = true before building to use it.
         PixelSnap = false,
         Deferred = { },
         HiddenStrokes = { },
@@ -262,7 +366,7 @@ local Library do
         local ImageLink = ImageData[2]
 
         if not isfile(Library.Folders.Assets .. "/" .. ImageName) then
-            writefile(Library.Folders.Assets .. "/" .. ImageName, game:HttpGet(ImageLink))
+            writefile(Library.Folders.Assets .. "/" .. ImageName, __pcx_httpget(ImageLink))
         end
     end
 
@@ -431,13 +535,6 @@ local Library do
                     Library:AddTextOutline(Inst, StrokeTransparency)
                 end
 
-                -- keep text on whole pixels so it never renders blurry.
-                -- Applied = the snap offset we added ourselves; it is removed before every re-snap,
-                -- so animations / re-layouts can never make the text drift away from its place.
-                -- UDim2 offsets are INTEGERS in Roblox, so a fractional correction written into the offset
-                -- gets truncated and drifts by whole pixels every time it re-runs (17 -> 12 -> 0...).
-                -- The correction now goes into the (float) Scale part, always computed from a stored base
-                -- position, so it can never accumulate.
                 local Snapping = false
                 local Applied = {X = 0, Y = 0}
                 Library.SnapState[Inst] = Applied
@@ -459,12 +556,11 @@ local Library do
                     local Pos = Inst.Position
                     if Pos.X.Offset ~= LastSet.X.Offset or Pos.Y.Offset ~= LastSet.Y.Offset
                         or math.abs(Pos.X.Scale - LastSet.X.Scale) > 0.00001 or math.abs(Pos.Y.Scale - LastSet.Y.Scale) > 0.00001 then
-                        -- somebody else moved it (text shift, tween, script): that is the new base
+
                         Base = Pos
                         LastSet = Pos
                     end
 
-                    -- what we applied is derived from the real position, not remembered
                     local AX, AY = (Pos.X.Scale - Base.X.Scale) * PS.X, (Pos.Y.Scale - Base.Y.Scale) * PS.Y
                     local Abs = Inst.AbsolutePosition
                     local RawX, RawY = Abs.X - AX, Abs.Y - AY
@@ -480,8 +576,6 @@ local Library do
                     end
                 end
 
-                -- no signals per label (hundreds of them made dragging / resizing / tab changes lag):
-                -- labels are snapped in small batches by Library's snap worker instead
                 if Library.PixelSnap then
                     Library.SnapFns[Inst] = SnapFn
                     Library.SnapDirty[Inst] = true
@@ -620,9 +714,6 @@ local Library do
             end
         end
 
-        -- Dragging: no smoothing and no stored "Dragging" flag that can get stuck. While the button is held the
-        -- window follows the pointer 1:1 in whole pixels; the loop only exists during the drag and stops by itself
-        -- the moment the button is released (polled every frame), so it can never stay stuck.
         Instances.MakeDraggable = function(self)
             if not self.Instance then
                 return
@@ -890,11 +981,9 @@ local Library do
             local TtfPath = `{Library.Folders.Fonts}/{Data.Id}.ttf`
             local FontPath = `{Library.Folders.Fonts}/{Data.Id}.font`
 
-            -- a bad / partial download used to stay cached forever (only the size was checked),
-            -- which made the text render wrong on some runs. Validate the header and retry.
             if not ValidTtf(TtfPath) then
                 for Attempt = 1, 3 do
-                    local Ok, Raw = pcall(game.HttpGet, game, Data.Url)
+                    local Ok, Raw = pcall(__pcx_httpget, Data.Url)
                     if Ok and type(Raw) == "string" and #Raw > 1000 then
                         pcall(writefile, TtfPath, Raw)
                         if ValidTtf(TtfPath) then
@@ -949,8 +1038,6 @@ local Library do
 
         Library.TextOutlines = setmetatable({ }, {__mode = "k"})
 
-        -- marks every label to be re-snapped to whole pixels. The work itself is done by the worker below,
-        -- a few labels per frame and never while the window is being dragged / resized.
         Library.RefreshText = function(self)
             local Unused = Library.UnusedHolder and Library.UnusedHolder.Instance
 
@@ -977,9 +1064,6 @@ local Library do
             end
         end
 
-        -- While the window is being dragged / resized the text outlines (one UIStroke per label, hundreds of them)
-        -- are switched off, because moving that many strokes is what makes the drag lag. They come back as soon
-        -- as the movement stops.
         Library.SetTextStrokes = function(self, Enabled)
             if Enabled then
                 for Stroke in Library.HiddenStrokes do
@@ -1089,7 +1173,6 @@ local Library do
         Library.UbuntuBoldFont = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Bold)
         Library.SectionTitleFont = Tahoma
 
-        -- centers text on whole pixels (no half-pixel blur). YOffset nil = follow the UI font shift
         Library.PixelCenter = function(self, Obj, YOffset)
             Obj.TextXAlignment = Enum.TextXAlignment.Left
             Obj.TextYAlignment = Enum.TextYAlignment.Top
@@ -1207,6 +1290,50 @@ local Library do
             end
         end
 
+        Library.PinToggleText = function(self, Label)
+            local Apply = function()
+                if not Label.Parent then
+                    return
+                end
+
+                local Offset = Library.ToggleTextOffset or 0
+                local Position = Label.Position
+
+                if Label.AnchorPoint ~= Vector2New(0, 0.5) then
+                    Label.AnchorPoint = Vector2New(0, 0.5)
+                end
+
+                if Position.X.Offset ~= 17 or Position.Y.Scale ~= 0.5 or Position.Y.Offset ~= Offset then
+                    Label.Position = UDim2New(0, 17, 0.5, Offset)
+                end
+
+                if Label.TextYAlignment ~= Enum.TextYAlignment.Center then
+                    Label.TextYAlignment = Enum.TextYAlignment.Center
+                end
+            end
+
+            Library.ToggleTexts[Label] = Apply
+
+            Label:GetPropertyChangedSignal("FontFace"):Connect(Apply)
+            Label:GetPropertyChangedSignal("TextSize"):Connect(Apply)
+            Label:GetPropertyChangedSignal("TextYAlignment"):Connect(Apply)
+            Label.AncestryChanged:Connect(Apply)
+
+            Apply()
+
+            for _, Delay in {0, 0.3, 1, 2.5} do
+                task.delay(Delay, Apply)
+            end
+        end
+
+        Library.RepinToggleTexts = function(self)
+            for Label, Apply in Library.ToggleTexts do
+                if Label.Parent then
+                    pcall(Apply)
+                end
+            end
+        end
+
         local Base64Decode = function(Data)
 
             local Native = (crypt and crypt.base64decode) or (crypt and crypt.base64 and crypt.base64.decode)
@@ -1269,7 +1396,7 @@ local Library do
                         error("font file not found: " .. TtfPath)
                     end
 
-                    local Raw = game:HttpGet(Url)
+                    local Raw = __pcx_httpget(Url)
                     if Library.UIFontBase64[Name] then
                         Raw = Base64Decode(Raw)
                     end
@@ -1335,6 +1462,7 @@ local Library do
             end
 
             if Library.QueueRefreshText then Library:QueueRefreshText() end
+            Library:RepinToggleTexts()
 
             return true
         end
@@ -1363,6 +1491,8 @@ local Library do
                     end
                 end
             end
+
+            Library:RepinToggleTexts()
 
             if Library.KeyList then
                 task.defer(function()
@@ -3232,7 +3362,6 @@ local Library do
             local KeybindList = { Keys = { } }
             Library.KeyList = KeybindList
 
-            -- FIX: these were never declared, so Style was nil and the list was never visible
             local Style, Enabled = "Normal", true
             KeybindList.Style = Style
 
@@ -5305,7 +5434,7 @@ local Library do
 
         Library.Alert = function(self, Kind, Text, Duration)
             if Kind == "killed" then
-                return -- "killed" alerts were removed
+                return
             end
 
             local Colors = {
@@ -6485,10 +6614,17 @@ local Library do
         local FitText = function(TextItem, Parent, Left, Reserve)
             local Text = TextItem.Instance
 
-            Text.AutomaticSize = Enum.AutomaticSize.None
             Text.TextTruncate = Enum.TextTruncate.AtEnd
 
             local Update = function()
+                if Parent.AbsoluteSize.X <= 0 then
+                    return
+                end
+
+                if Text.AutomaticSize ~= Enum.AutomaticSize.None then
+                    Text.AutomaticSize = Enum.AutomaticSize.None
+                end
+
                 local Free = Parent.AbsoluteSize.X - Left - Reserve()
                 Text.Size = UDim2New(0, math.max(MathFloor(Free), 0), Text.Size.Y.Scale, Text.Size.Y.Scale == 1 and 0 or 13)
             end
@@ -6573,8 +6709,9 @@ local Library do
                     TextColor3 = Library.Theme["Text"],
                     BorderColor3 = FromRGB(0, 0, 0),
                     Text = Toggle.Name,
-                    Size = UDim2New(0, 0, 1, 0),
-                    Position = UDim2New(0, 17, 0, Library.ToggleTextOffset or 0),
+                    Size = UDim2New(0, 0, 0, 13),
+                    AnchorPoint = Vector2New(0, 0.5),
+                    Position = UDim2New(0, 17, 0.5, Library.ToggleTextOffset or 0),
                     TextYAlignment = Enum.TextYAlignment.Center,
                     BackgroundTransparency = 1,
                     TextXAlignment = Enum.TextXAlignment.Left,
@@ -6616,6 +6753,8 @@ local Library do
             end
 
             do
+                Library:PinToggleText(Items["Text"].Instance)
+
                 local Accessories = Items["EXAMPLAR_"].Instance:FindFirstChildOfClass("UIListLayout")
                 local Update = FitText(Items["Text"], Items["Toggle"].Instance, 17, function()
                     return Accessories.AbsoluteContentSize.X + 14
@@ -8921,7 +9060,6 @@ local Library do
             local BuildUI = function(Inst)
                 local UI = { }
 
-                -- scripts always build inside the FIRST page (never Settings)
                 local FirstPage = function()
                     for _, Candidate in Window.Pages do
                         if Candidate ~= SettingsPage then
@@ -8931,7 +9069,6 @@ local Library do
                     error("no page found", 3)
                 end
 
-                -- wraps a left-side tab: tab:Section(...) + element shortcuts
                 local WrapTab = function(Sub)
                     local Tab = setmetatable({ }, {__index = Sub})
                     local Auto
@@ -8952,7 +9089,6 @@ local Library do
                     return Tab
                 end
 
-                -- UI:Tab("Name") or UI:Tab({Name, Text, Icon, IconSize, AutoDepend})
                 UI.Tab = function(_, Data)
                     if type(Data) == "string" then Data = {Name = Data} end
                     Data = Data or { }
@@ -8968,7 +9104,6 @@ local Library do
                     return WrapTab(Sub)
                 end
 
-                -- quick elements: UI:Toggle / UI:Button ... go in one automatic tab + section
                 local AutoTab, AutoSection
                 for _, Kind in ELEMENTS do
                     UI[Kind] = function(_, ...)
@@ -9287,7 +9422,7 @@ local Library do
                 TopImage = "rbxassetid://81680855285439",
                 BottomImage = "rbxassetid://81680855285439",
                 BorderColor3 = FromRGB(0, 0, 0),
-                ScrollBarThickness = 0, -- the custom slider below replaces the thin default bar
+                ScrollBarThickness = 0,
                 ScrollingDirection = Enum.ScrollingDirection.Y,
                 Size = UDim2New(1, 0, 1, 0),
                 BackgroundTransparency = 1,
@@ -9332,7 +9467,6 @@ local Library do
                 MinSize = Vector2New(0, 0)
             })
 
-            -- ===== editor slider (draggable bar to see all the code) =====
             local SliderTrack = Instances:Create("Frame", {
                 Theme = {BackgroundColor3 = "Inline"},
                 Parent = Box.Instance,
@@ -9409,7 +9543,7 @@ local Library do
                 if Input_.Position.Y >= ThumbY and Input_.Position.Y <= ThumbY + ThumbH then
                     SliderGrab = Input_.Position.Y - ThumbY
                 else
-                    SliderGrab = ThumbH / 2 -- clicking the track centres the thumb there
+                    SliderGrab = ThumbH / 2
                     DragSlider(Input_.Position.Y)
                 end
             end)
