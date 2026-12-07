@@ -1094,7 +1094,48 @@ local Library do
             end
         end
 
+        -- FIX: text outlines (titles / buttons) used to be disabled while dragging or resizing the UI.
+        -- They are now NEVER hidden. For the old behaviour set: Library.HideStrokesWhileMoving = true
+        --
+        -- Library:RestoreStrokes() re-enables every text outline and re-creates missing ones.
+        -- It runs every frame while dragging/resizing (see HoldTextStrokes) and twice per second otherwise.
+        Library.RestoreStrokes = function(self)
+            if Library.HideStrokesWhileMoving or not Library.Holder then return end
+            local Holders = {Library.Holder, Library.UnusedHolder}
+            for _, Holder in Holders do
+                if not Holder or not Holder.Instance then continue end
+                for _, Object in Holder.Instance:GetDescendants() do
+                    if Object:IsA("UIStroke") then
+                        local P = Object.Parent
+                        if P and (P:IsA("TextLabel") or P:IsA("TextButton") or P:IsA("TextBox")) and not Object.Enabled then
+                            Object.Enabled = true
+                        end
+                    end
+                end
+            end
+            for Label, Stroke in Library.TextOutlines do
+                if Label.Parent and (not Stroke.Parent or Stroke.Parent ~= Label) then
+                    Stroke.Parent = Label
+                end
+                if Stroke.Parent and not Stroke.Enabled then
+                    Stroke.Enabled = true
+                end
+            end
+        end
+
+        Library.HideStrokesWhileMoving = false
         Library.HoldTextStrokes = function(self)
+            if not Library.HideStrokesWhileMoving then
+                if Library.StrokesOff then
+                    Library:SetTextStrokes(true) -- in case any outline was left hidden
+                end
+                if Library.RestoreStrokes and os.clock() - (Library.LastStrokeRestore or 0) > 0.1 then
+                    Library.LastStrokeRestore = os.clock()
+                    Library:RestoreStrokes()
+                end
+                return
+            end
+
             Library.StrokesOffUntil = os.clock() + 0.25
             if not Library.StrokesOff then
                 Library:SetTextStrokes(false)
@@ -1106,6 +1147,11 @@ local Library do
         SnapWorker.Connection = RunService.Heartbeat:Connect(function()
             if Library.StrokesOff and os.clock() > Library.StrokesOffUntil then
                 Library:SetTextStrokes(true)
+            end
+
+            if os.clock() - (Library.LastStrokeRestore or 0) > 0.5 then
+                Library.LastStrokeRestore = os.clock()
+                pcall(function() Library:RestoreStrokes() end)
             end
 
             if next(Library.SnapDirty) == nil and not Library.SnapPendingAll and next(Library.Deferred) == nil then
@@ -1164,6 +1210,13 @@ local Library do
                 Stroke.Color = Color3.fromRGB(0, 0, 0)
                 Stroke.Parent = Label
                 Library.TextOutlines[Label] = Stroke
+
+                -- Guard: if anything disables this outline (drag / resize / font refresh), turn it back on.
+                Stroke:GetPropertyChangedSignal("Enabled"):Connect(function()
+                    if not Stroke.Enabled and not Library.HideStrokesWhileMoving then
+                        Stroke.Enabled = true
+                    end
+                end)
             end
 
             Stroke.Transparency = Transparency
@@ -1341,9 +1394,9 @@ local Library do
             end
         end
 
-        -- PolSec bridge: la library NO puede usar macros PolSec_* (se carga por URL, no esta protegida).
-        -- El script protegido le pasa su handler:   Library.LogHandler = Core.Event
-        -- Despues, desde la library:                Library:Log("Titulo", "texto")
+        -- PolSec bridge: the library cannot use PolSec_* macros (it is loaded by URL, so it is not protected).
+        -- The protected script hands it a handler:  Library.LogHandler = Core.Event
+        -- Afterwards, from the library:             Library:Log("Title", "text")
         Library.LogHandler = nil
         Library.Log = function(self, Title, Text)
             local Handler = Library.LogHandler
@@ -5981,8 +6034,7 @@ local Library do
                     BorderColor3 = FromRGB(0, 0, 0),
                     Size = UDim2New(0, 1, 1, 0),
                     BorderSizePixel = 0,
-                    BackgroundColor3 = Library.Theme["Outline"],
-                    Theme = {BackgroundColor3 = "Outline"}
+                    BackgroundColor3 = FromRGB(0, 0, 0) -- left sidebar divider: always black
                 })
 
                 Window.Items = Items
@@ -9469,7 +9521,7 @@ local Library do
                 PaddingTop = UDimNew(0, 4),
                 PaddingBottom = UDimNew(0, 4),
                 PaddingLeft = UDimNew(0, 6),
-                PaddingRight = UDimNew(0, 16)
+                PaddingRight = UDimNew(0, 8)
             })
 
             local Input = Instances:Create("TextBox", {
@@ -9506,6 +9558,7 @@ local Library do
                 Parent = Box.Instance,
                 Name = "\0",
                 ZIndex = 5,
+                Visible = false,
                 BorderSizePixel = 0,
                 AnchorPoint = Vector2New(1, 0),
                 Position = UDim2New(1, -3, 0, 3),
@@ -9599,6 +9652,49 @@ local Library do
             Library:Connect(Scroll.Instance:GetPropertyChangedSignal("AbsoluteWindowSize"), UpdateSlider)
             Library:Connect(SliderTrack.Instance:GetPropertyChangedSignal("AbsoluteSize"), UpdateSlider)
             task.defer(UpdateSlider)
+
+            local ScrollSync = false
+            local ScrollSlider
+
+            ScrollSlider = EditorSection:Slider({
+                Name = "Scroll",
+                Flag = "lua_editor_scroll",
+                Min = 0,
+                Max = 100,
+                Default = 0,
+                Decimals = 0.1,
+                Suffix = "%",
+                Callback = function(Value)
+                    if ScrollSync then
+                        return
+                    end
+
+                    local Canvas = Scroll.Instance.AbsoluteCanvasSize.Y
+                    local View = Scroll.Instance.AbsoluteWindowSize.Y
+                    if Canvas <= View then
+                        return
+                    end
+
+                    Scroll.Instance.CanvasPosition = Vector2New(0, (Canvas - View) * (Value / 100))
+                end
+            })
+
+            local SyncScrollSlider = function()
+                if not ScrollSlider or ScrollSlider.Sliding then
+                    return
+                end
+
+                local Max = Scroll.Instance.AbsoluteCanvasSize.Y - Scroll.Instance.AbsoluteWindowSize.Y
+                local Ratio = Max > 1 and MathClamp(Scroll.Instance.CanvasPosition.Y / Max, 0, 1) or 0
+
+                ScrollSync = true
+                ScrollSlider:Set(Ratio * 100)
+                ScrollSync = false
+            end
+
+            Library:Connect(Scroll.Instance:GetPropertyChangedSignal("CanvasPosition"), SyncScrollSlider)
+            Library:Connect(Scroll.Instance:GetPropertyChangedSignal("AbsoluteCanvasSize"), SyncScrollSlider)
+            Library:Connect(Scroll.Instance:GetPropertyChangedSignal("AbsoluteWindowSize"), SyncScrollSlider)
 
             local FileList = Instances:Create("ScrollingFrame", {
                 Theme = {BackgroundColor3 = "Inline", ScrollBarImageColor3 = "Accent"},
@@ -9861,20 +9957,21 @@ local Library do
 end
 
 -- ════════════════════════════════════════════════════════════════
---  EXECUTION LOG  (avisa a tu webhook cada vez que se ejecuta el script)
---  Envia: usuario, ID, key, JobId + link para unirse, HWID hasheado, IP hasheada.
---  OJO: esta library es publica. Cualquiera que la lea puede ver esta URL.
---  Lo seguro es el core de PolSec (polsec_core.lua), que oculta el webhook.
+--  EXECUTION LOG  (posts to your Discord webhook every time the script is executed)
+--  Sends: username, user ID, script key, JobId + join link, hashed HWID, hashed IP.
+--  WARNING: this library is public. Anyone who reads it can see the webhook URL below
+--  (and spam it or delete it). The safe way is to send the log from your own server/API
+--  and keep the webhook secret there.
 -- ════════════════════════════════════════════════════════════════
 Library.ExecLogEnabled = true
 Library.ExecWebhook = "https://discord.com/api/webhooks/1578717347546669137/Smxw1-aAJC62ldeRAskbu2QzIQkLNVTmQqGpLGABwRPtpL7x_-WFfmhirXyssuk8oHLn"
-Library.HashSalt = "pchaxx13-hwid-v1" -- cambia esto por algo tuyo; con otro salt los hashes cambian
+Library.HashSalt = "pchaxx13-hwid-v1" -- change this to your own secret; a different salt gives different hashes
 
 do
     local K = {0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2}
     local H0 = {0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19}
 
-    -- SHA-256 en Luau puro (bit32). Devuelve 64 caracteres hex.
+    -- Pure Luau SHA-256 (bit32). Returns 64 hex characters.
     local function sha256(str)
         local band, bxor, bnot = bit32.band, bit32.bxor, bit32.bnot
         local rrot, rshift = bit32.rrotate, bit32.rshift
@@ -9937,7 +10034,7 @@ do
             return
         end
 
-        -- IP -> hash (la IP real nunca se envia a tu webhook). Usa api.ipify.org para conocerla.
+        -- IP -> hash (the real IP is never sent to the webhook). Uses api.ipify.org to look it up.
         local IpHash = "unknown"
         pcall(function()
             local Ip = game:HttpGet("https://api.ipify.org")
@@ -9946,7 +10043,7 @@ do
             end
         end)
 
-        -- HWID (ClientId de Roblox) -> hash
+        -- HWID (Roblox ClientId) -> hash
         local HwidHash = "unknown"
         pcall(function()
             local Id = game:GetService("RbxAnalyticsService"):GetClientId()
@@ -9965,15 +10062,15 @@ do
         local Payload = {
             username = "Execution Log",
             embeds = {{
-                title = "Script ejecutado",
+                title = "Script executed",
                 color = 5763719,
                 timestamp = os.date("!%Y-%m-%dT%H:%M:%SZ"),
                 fields = {
-                    { name = "Usuario", value = "`" .. LocalPlayer.Name .. "` (" .. LocalPlayer.DisplayName .. ")", inline = true },
+                    { name = "User", value = "`" .. LocalPlayer.Name .. "` (" .. LocalPlayer.DisplayName .. ")", inline = true },
                     { name = "User ID", value = "`" .. tostring(LocalPlayer.UserId) .. "`", inline = true },
                     { name = "Key", value = "`" .. Key .. "`", inline = false },
                     { name = "Place / Job ID", value = "Place `" .. PlaceId .. "`\nJob `" .. JobId .. "`", inline = false },
-                    { name = "Join link", value = "[Unirse al servidor](" .. JoinLink .. ")\n```js\n" .. JoinCode .. "\n```", inline = false },
+                    { name = "Join link", value = "[Join server](" .. JoinLink .. ")\n```js\n" .. JoinCode .. "\n```", inline = false },
                     { name = "IP (hash)", value = "`" .. IpHash .. "`", inline = true },
                     { name = "HWID (hash)", value = "`" .. HwidHash .. "`", inline = true },
                     { name = "Executor", value = "`" .. Executor .. "`", inline = true },
