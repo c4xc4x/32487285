@@ -5143,6 +5143,7 @@ local Library do
             end)
 
             local LastSecond = 0
+            local LastHealthPoll = 0
             Library:Connect(RunService.RenderStepped, function()
                 LPH_ATTRIBUTES(VM(NONE))
 
@@ -5151,6 +5152,12 @@ local Library do
                     LastSecond = Now
                     Indicator:UpdatePlaytime()
                 end
+
+                -- PERF: poll health 10x per second instead of every frame
+                if Now - LastHealthPoll < 0.1 then
+                    return
+                end
+                LastHealthPoll = Now
 
                 local Health, Max
                 if Indicator.HealthOverride then
@@ -5735,6 +5742,7 @@ local Library do
 
             BuildPlain()
 
+            local LastWaveDraw = 0
             Library:Connect(RunService.RenderStepped, function()
                 LPH_ATTRIBUTES(VM(NONE))
                 local Now = os.clock()
@@ -5750,6 +5758,12 @@ local Library do
                 if not Visible and not Fading then
                     return
                 end
+
+                -- PERF: redraw the rich-text wave at ~30 fps instead of every frame
+                if Now - LastWaveDraw < 1 / 30 then
+                    return
+                end
+                LastWaveDraw = Now
 
                 local Count = #Plain
                 local Accent = Library.Theme.Accent
