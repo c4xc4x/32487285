@@ -90,6 +90,14 @@ local Library do
 
         SectionHeader = 12,
 
+        -- vertical offset (px) of the toggle names; +1 = one pixel lower
+        ToggleTextOffset = 1,
+
+        -- sub-pixel text snapping caused the 1px "jump" after loading, drift and lag when
+        -- dragging / resizing. Off by default; set Library.PixelSnap = true before building to use it.
+        PixelSnap = false,
+        Deferred = { },
+
         DropdownIcon = { "+", "-" },
 
         DimDisabledText = false,
@@ -471,8 +479,10 @@ local Library do
 
                 -- no signals per label (hundreds of them made dragging / resizing / tab changes lag):
                 -- labels are snapped in small batches by Library's snap worker instead
-                Library.SnapFns[Inst] = SnapFn
-                Library.SnapDirty[Inst] = true
+                if Library.PixelSnap then
+                    Library.SnapFns[Inst] = SnapFn
+                    Library.SnapDirty[Inst] = true
+                end
             end
 
             return NewItem
@@ -984,12 +994,23 @@ local Library do
         local SnapWorker = {Name = "snap_worker", Connection = nil}
         TableInsert(Library.Connections, SnapWorker)
         SnapWorker.Connection = RunService.Heartbeat:Connect(function()
-            if next(Library.SnapDirty) == nil and not Library.SnapPendingAll then
+            if next(Library.SnapDirty) == nil and not Library.SnapPendingAll and next(Library.Deferred) == nil then
                 return
             end
 
             if os.clock() - Library.LastInteract < 0.2 then
                 return
+            end
+
+            local Flushed = 0
+            for Fn in Library.Deferred do
+                Library.Deferred[Fn] = nil
+                pcall(Fn)
+
+                Flushed += 1
+                if Flushed >= 80 then
+                    return
+                end
             end
 
             if Library.SnapPendingAll then
@@ -5585,7 +5606,7 @@ local Library do
                     local Frame = Items["MainFrame"].Instance
                     Frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
                         Library.LastInteract = os.clock()
-                        Library.SnapPendingAll = true
+                        Library.SnapPendingAll = Library.PixelSnap == true
                     end)
                 end
 
@@ -6360,7 +6381,7 @@ local Library do
                     ZIndex = 5,
                     TextXAlignment = Enum.TextXAlignment.Center,
                     AnchorPoint = Vector2New(0, 0.5),
-                    Position = UDim2New(0, 10, 0, -4),
+                    Position = UDim2New(0, 10, 0, -3),
                     Size = UDim2New(0, 0, 0, 14),
                     AutomaticSize = Enum.AutomaticSize.X,
                     BorderSizePixel = 0,
@@ -6443,7 +6464,14 @@ local Library do
                 Text.Size = UDim2New(0, math.max(MathFloor(Free), 0), Text.Size.Y.Scale, Text.Size.Y.Scale == 1 and 0 or 13)
             end
 
-            Library:Connect(Parent:GetPropertyChangedSignal("AbsoluteSize"), Update)
+            Library:Connect(Parent:GetPropertyChangedSignal("AbsoluteSize"), function()
+                if os.clock() - Library.LastInteract < 0.2 then
+                    Library.Deferred[Update] = true
+                    return
+                end
+
+                Update()
+            end)
             Update()
 
             return Update
