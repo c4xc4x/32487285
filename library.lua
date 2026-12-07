@@ -424,8 +424,15 @@ local Library do
                 local Snapping = false
                 local Applied = {X = 0, Y = 0}
                 Library.SnapState[Inst] = Applied
-                local SnapFn = function()
+                local SnapFn = function(Rebase)
                     if Snapping then return end
+                    if Rebase == true and (Applied.X ~= 0 or Applied.Y ~= 0) then
+                        Snapping = true
+                        local Pos0 = Inst.Position
+                        Inst.Position = UDim2.new(Pos0.X.Scale, Pos0.X.Offset - Applied.X, Pos0.Y.Scale, Pos0.Y.Offset - Applied.Y)
+                        Applied.X, Applied.Y = 0, 0
+                        Snapping = false
+                    end
                     local Parent = Inst.Parent
                     if not Parent or Parent:FindFirstChildOfClass("UIListLayout") or Parent:FindFirstChildOfClass("UIGridLayout") then
                         return
@@ -444,8 +451,8 @@ local Library do
                 end
 
                 Library.SnapFns[Inst] = SnapFn
-                Inst:GetPropertyChangedSignal("AbsolutePosition"):Connect(SnapFn)
-                Inst:GetPropertyChangedSignal("AbsoluteSize"):Connect(SnapFn)
+                Inst:GetPropertyChangedSignal("AbsolutePosition"):Connect(function() SnapFn() end)
+                Inst:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() SnapFn() end)
                 Inst:GetPropertyChangedSignal("FontFace"):Connect(function() task.defer(SnapFn) end)
             end
 
@@ -937,7 +944,7 @@ local Library do
             end
 
             for _, Fn in Library.SnapFns do
-                task.spawn(Fn)
+                task.spawn(Fn, true)
             end
         end
 
@@ -5512,6 +5519,18 @@ local Library do
 
                 Items["MainFrame"]:MakeDraggable()
                 Items["MainFrame"]:MakeResizeable(Vector2New(620, 400), Vector2New(9999, 9999), {Thickness = 4})
+
+                do
+                    local Pending = false
+                    Items["MainFrame"].Instance:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+                        if Pending then return end
+                        Pending = true
+                        task.delay(0.15, function()
+                            Pending = false
+                            if Library.RefreshText then Library:RefreshText() end
+                        end)
+                    end)
+                end
 
                 do
                     local Frame, Snapping = Items["MainFrame"].Instance, false
