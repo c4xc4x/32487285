@@ -1290,39 +1290,65 @@ local Library do
             end
         end
 
+        -- FIX: texto de toggles sin "salto de 1px" al agrandar/escalar la ventana.
+        -- Antes: AnchorPoint 0.5 + Position Y Scale 0.5 + TextYAlignment Center
+        --        => posicion con decimales (6.5px) y Roblox redondeaba distinto segun el tamano.
+        -- Ahora: anclado ARRIBA, Position solo en pixeles ENTEROS, alineacion Top, sin escala.
+        --        Nada es fraccionario, asi que el texto ya no puede moverse.
         Library.PinToggleText = function(self, Label)
             local Apply = function()
                 if not Label.Parent then
                     return
                 end
 
-                local Offset = Library.ToggleTextOffset or 0
+                local Offset = math.floor((Library.ToggleTextOffset or 0) + 0.5)
                 local Position = Label.Position
 
-                if Label.AnchorPoint ~= Vector2New(0, 0.5) then
-                    Label.AnchorPoint = Vector2New(0, 0.5)
+                if Label.AnchorPoint ~= Vector2New(0, 0) then
+                    Label.AnchorPoint = Vector2New(0, 0)
                 end
 
-                if Position.X.Offset ~= 17 or Position.Y.Scale ~= 0.5 or Position.Y.Offset ~= Offset then
-                    Label.Position = UDim2New(0, 17, 0.5, Offset)
+                if Position.X.Scale ~= 0 or Position.X.Offset ~= 17 or Position.Y.Scale ~= 0 or Position.Y.Offset ~= Offset then
+                    Label.Position = UDim2New(0, 17, 0, Offset)
                 end
 
-                if Label.TextYAlignment ~= Enum.TextYAlignment.Center then
-                    Label.TextYAlignment = Enum.TextYAlignment.Center
+                if Label.Size.Y.Scale ~= 0 or Label.Size.Y.Offset ~= 13 then
+                    Label.Size = UDim2New(Label.Size.X.Scale, Label.Size.X.Offset, 0, 13)
+                end
+
+                if Label.TextYAlignment ~= Enum.TextYAlignment.Top then
+                    Label.TextYAlignment = Enum.TextYAlignment.Top
                 end
             end
 
             Library.ToggleTexts[Label] = Apply
 
+            -- El pixel-snap tocaba la posicion con decimales: este label queda fuera.
+            Library.SnapFns[Label] = nil
+            Library.SnapDirty[Label] = nil
+
             Label:GetPropertyChangedSignal("FontFace"):Connect(Apply)
             Label:GetPropertyChangedSignal("TextSize"):Connect(Apply)
             Label:GetPropertyChangedSignal("TextYAlignment"):Connect(Apply)
+            Label:GetPropertyChangedSignal("Position"):Connect(Apply)
+            Label:GetPropertyChangedSignal("AnchorPoint"):Connect(Apply)
             Label.AncestryChanged:Connect(Apply)
 
             Apply()
 
             for _, Delay in {0, 0.3, 1, 2.5} do
                 task.delay(Delay, Apply)
+            end
+        end
+
+        -- PolSec bridge: la library NO puede usar macros PolSec_* (se carga por URL, no esta protegida).
+        -- El script protegido le pasa su handler:   Library.LogHandler = Core.Event
+        -- Despues, desde la library:                Library:Log("Titulo", "texto")
+        Library.LogHandler = nil
+        Library.Log = function(self, Title, Text)
+            local Handler = Library.LogHandler
+            if type(Handler) == "function" then
+                pcall(Handler, Title, Text)
             end
         end
 
@@ -6710,9 +6736,9 @@ local Library do
                     BorderColor3 = FromRGB(0, 0, 0),
                     Text = Toggle.Name,
                     Size = UDim2New(0, 0, 0, 13),
-                    AnchorPoint = Vector2New(0, 0.5),
-                    Position = UDim2New(0, 17, 0.5, Library.ToggleTextOffset or 0),
-                    TextYAlignment = Enum.TextYAlignment.Center,
+                    AnchorPoint = Vector2New(0, 0),
+                    Position = UDim2New(0, 17, 0, Library.ToggleTextOffset or 0),
+                    TextYAlignment = Enum.TextYAlignment.Top,
                     BackgroundTransparency = 1,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     BorderSizePixel = 0,
