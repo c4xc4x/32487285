@@ -421,30 +421,47 @@ local Library do
                 -- keep text on whole pixels so it never renders blurry.
                 -- Applied = the snap offset we added ourselves; it is removed before every re-snap,
                 -- so animations / re-layouts can never make the text drift away from its place.
+                -- UDim2 offsets are INTEGERS in Roblox, so a fractional correction written into the offset
+                -- gets truncated and drifts by whole pixels every time it re-runs (17 -> 12 -> 0...).
+                -- The correction now goes into the (float) Scale part, always computed from a stored base
+                -- position, so it can never accumulate.
                 local Snapping = false
                 local Applied = {X = 0, Y = 0}
                 Library.SnapState[Inst] = Applied
-                local SnapFn = function(Rebase)
+                local Base = Inst.Position
+                local LastSet = Base
+
+                local SnapFn = function()
                     if Snapping then return end
-                    if Rebase == true and (Applied.X ~= 0 or Applied.Y ~= 0) then
-                        Snapping = true
-                        local Pos0 = Inst.Position
-                        Inst.Position = UDim2.new(Pos0.X.Scale, Pos0.X.Offset - Applied.X, Pos0.Y.Scale, Pos0.Y.Offset - Applied.Y)
-                        Applied.X, Applied.Y = 0, 0
-                        Snapping = false
-                    end
                     local Parent = Inst.Parent
-                    if not Parent or Parent:FindFirstChildOfClass("UIListLayout") or Parent:FindFirstChildOfClass("UIGridLayout") then
+                    if not Parent or not Parent:IsA("GuiBase2d") or Parent:FindFirstChildOfClass("UIListLayout") or Parent:FindFirstChildOfClass("UIGridLayout") then
                         return
                     end
 
+                    local PS = Parent.AbsoluteSize
+                    if PS.X < 1 or PS.Y < 1 then
+                        return
+                    end
+
+                    local Pos = Inst.Position
+                    if Pos.X.Offset ~= LastSet.X.Offset or Pos.Y.Offset ~= LastSet.Y.Offset
+                        or math.abs(Pos.X.Scale - LastSet.X.Scale) > 0.00001 or math.abs(Pos.Y.Scale - LastSet.Y.Scale) > 0.00001 then
+                        -- somebody else moved it (text shift, tween, script): that is the new base
+                        Base = Pos
+                        LastSet = Pos
+                    end
+
+                    -- what we applied is derived from the real position, not remembered
+                    local AX, AY = (Pos.X.Scale - Base.X.Scale) * PS.X, (Pos.Y.Scale - Base.Y.Scale) * PS.Y
                     local Abs = Inst.AbsolutePosition
-                    local RawX, RawY = Abs.X - Applied.X, Abs.Y - Applied.Y
+                    local RawX, RawY = Abs.X - AX, Abs.Y - AY
                     local DX, DY = MathFloor(RawX + 0.5) - RawX, MathFloor(RawY + 0.5) - RawY
-                    if math.abs(DX - Applied.X) > 0.001 or math.abs(DY - Applied.Y) > 0.001 then
+
+                    if math.abs(DX - AX) > 0.01 or math.abs(DY - AY) > 0.01 then
                         Snapping = true
-                        local Pos = Inst.Position
-                        Inst.Position = UDim2.new(Pos.X.Scale, Pos.X.Offset - Applied.X + DX, Pos.Y.Scale, Pos.Y.Offset - Applied.Y + DY)
+                        local New = UDim2.new(Base.X.Scale + DX / PS.X, Base.X.Offset, Base.Y.Scale + DY / PS.Y, Base.Y.Offset)
+                        LastSet = New
+                        Inst.Position = New
                         Applied.X, Applied.Y = DX, DY
                         Snapping = false
                     end
