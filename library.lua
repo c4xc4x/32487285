@@ -32,10 +32,10 @@
     
     local themes = {
         preset = {
-            inline = rgb(35, 35, 35);
-            gradient = rgb(28, 28, 28);
+            inline = rgb(22, 22, 22);
+            gradient = rgb(16, 16, 16);
             outline = rgb(9, 9, 9);
-            accent = rgb(50, 119, 186);
+            accent = rgb(126, 140, 255);
             background = rgb(21, 21, 21);
             text_color = rgb(239, 239, 239);
             text_outline = rgb(0, 0, 0);
@@ -1454,9 +1454,9 @@
                     Items.Inline = Library:Create( "Frame" , {
                         Parent = Items.Window;
                         Name = "\0";
-                        Position = dim2(0, 1, 0, 4);
+                        Position = dim2(0, 1, 0, 1);
                         BorderColor3 = rgb(0, 0, 0);
-                        Size = dim2(1, -2, 1, -5);
+                        Size = dim2(1, -2, 1, -2);
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.gradient
                     });	Library:Themify(Items.Inline, "gradient", "BackgroundColor3")
@@ -1530,6 +1530,7 @@
                     Items.Accent = Library:Create( "Frame" , {
                         Name = "\0";
                         Parent = Items.TabButtons;
+                        Visible = false;
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, 0, 0, 2);
                         BorderSizePixel = 0;
@@ -1544,6 +1545,7 @@
                     
                     Items.Outline = Library:Create( "Frame" , {
                         Parent = Items.TabButtons;
+                        Visible = false;
                         Name = "\0";
                         Position = dim2(0, 0, 0, 2);
                         BorderColor3 = rgb(0, 0, 0);
@@ -1577,7 +1579,7 @@
                     
                     Library:Create( "UIPadding" , {
                         Parent = Items.Buttons;
-                        PaddingTop = dim(0, 3)
+                        PaddingTop = dim(0, 0)
                     });
                     
                     Items.Outline = Library:Create( "Frame" , {
@@ -1665,32 +1667,6 @@
                         BackgroundColor3 = themes.preset.gradient
                     });	Library:Themify(Items.Inline, "gradient", "BackgroundColor3")
                     
-                    Items.Accent = Library:Create( "Frame" , {
-                        Parent = Items.Window;
-                        Name = "\0";
-                        Position = dim2(0, 1, 0, 1);
-                        BorderColor3 = rgb(0, 0, 0);
-                        Size = dim2(1, -2, 0, 2);
-                        BorderSizePixel = 0;
-                        BackgroundColor3 = themes.preset.accent
-                    });	Library:Themify(Items.Accent, "accent", "BackgroundColor3")
-                    
-                    Library:Create( "UIGradient" , {
-                        Rotation = 90;
-                        Parent = Items.Accent;
-                        Color = rgbseq{rgbkey(0, rgb(255, 255, 255)), rgbkey(1, rgb(158, 158, 158))}
-                    });
-                    
-                    Items.Outline = Library:Create( "Frame" , {
-                        Parent = Items.Window;
-                        Name = "\0";
-                        Position = dim2(0, 0, 0, 3);
-                        BorderColor3 = rgb(0, 0, 0);
-                        Size = dim2(1, 0, 0, 1);
-                        BorderSizePixel = 0;
-                        BackgroundColor3 = themes.preset.outline
-                    });	Library:Themify(Items.Outline, "outline", "BackgroundColor3")
-                    
                     Items.UITitle = Library:Create( "TextLabel" , {
                         FontFace = Library.TitleFace;
                         TextColor3 = themes.preset.text_color;
@@ -1699,7 +1675,7 @@
                         Parent = Items.Window;
                         Name = "\0";
                         BackgroundTransparency = 1;
-                        Position = dim2(0, 5, 0, 6);
+                        Position = dim2(0, 5, 0, 3);
                         BorderSizePixel = 0;
                         AutomaticSize = Enum.AutomaticSize.XY;
                         TextSize = 12;
@@ -2088,6 +2064,30 @@
                     });	Library:Themify(Items.Background, "tab_background", "BackgroundColor3")
                     Library:Themify(Items.Background, "accent", "TextColor3")
                     
+                    Items.Underline = Library:Create( "Frame" , {
+                        Parent = Items.Background;
+                        Name = "\0";
+                        BackgroundTransparency = 1;
+                        BorderSizePixel = 0;
+                        ZIndex = 4;
+                        BackgroundColor3 = themes.preset.accent
+                    });	Library:Themify(Items.Underline, "accent", "BackgroundColor3")
+
+                    Library:Create( "UIGradient" , {
+                        Rotation = 90;
+                        Parent = Items.Underline;
+                        Color = rgbseq{rgbkey(0, rgb(255, 255, 255)), rgbkey(1, rgb(158, 158, 158))}
+                    });
+
+                    local label, underline = Items.Background, Items.Underline
+                    local function fitUnderline()
+                        local width = math.ceil(label.TextBounds.X) + 1
+                        underline.Position = dim2(0.5, -math.floor(width / 2), 0.5, 6)
+                        underline.Size = dim2(0, width, 0, 2)
+                    end
+                    label:GetPropertyChangedSignal("TextBounds"):Connect(fitUnderline)
+                    fitUnderline()
+
                     Items.TextPadding = Library:Create( "UIPadding" , {
                         Parent = Items.Background;
                         PaddingRight = dim(0, 6);
@@ -2193,6 +2193,7 @@
                 if Tab then
                     Library:Tween(Tab.Fill, {BackgroundTransparency = 1})
                     Library:Tween(Tab.Off, {BackgroundTransparency = 0})
+                    Library:Tween(Tab.Underline, {BackgroundTransparency = 1}, hoverInfo)
 
                     Library:Tween(Tab.Background, {TextColor3 = rgb(188, 188, 188)}, hoverInfo)
 
@@ -2202,6 +2203,7 @@
 
                 Library:Tween(Items.Fill, {BackgroundTransparency = 0})
                 Library:Tween(Items.Off, {BackgroundTransparency = 1})
+                Library:Tween(Items.Underline, {BackgroundTransparency = 0}, hoverInfo)
 
                 Library:Tween(Items.Background, {TextColor3 = themes.preset.accent}, hoverInfo)
 
@@ -3644,6 +3646,15 @@
                     BackgroundColor3 = themes.preset.outline
                 });	Library:Themify(Items.Outline, "outline", "BackgroundColor3")
                 
+                Items.Track = Library:Create( "Frame" , {
+                    Parent = Items.Outline;
+                    Name = "\0";
+                    Position = dim2(0, 1, 0, 1);
+                    Size = dim2(1, -2, 1, -2);
+                    BorderSizePixel = 0;
+                    BackgroundColor3 = themes.preset.inline
+                });	Library:Themify(Items.Track, "inline", "BackgroundColor3")
+
                 Items.Accent = Library:Create( "Frame" , {
                     Parent = Items.Outline;
                     Name = "\0";
@@ -5192,7 +5203,7 @@ do
         end
 
         local holder = frame(page, { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
-        local strip = frame(holder, { Size = UDim2.new(1, 0, 0, 20), BackgroundTransparency = 1 })
+        local strip = frame(holder, { Position = UDim2.fromOffset(-2, 0), Size = UDim2.new(1, 4, 0, 20), BackgroundTransparency = 1 })
         local backdrop = frame(strip, {
             Position = UDim2.fromOffset(0, 1), Size = UDim2.new(1, 0, 1, -1), ZIndex = 0,
             BackgroundColor3 = Color3.new(1, 1, 1),
@@ -5203,7 +5214,7 @@ do
             Parent = buttons, FillDirection = Enum.FillDirection.Horizontal,
             SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, -1),
         })
-        Core:Create("UIPadding", { Parent = buttons, PaddingTop = UDim.new(0, 1), PaddingLeft = UDim.new(0, 1) })
+        Core:Create("UIPadding", { Parent = buttons, PaddingTop = UDim.new(0, 1) })
         local line = frame(strip, {
             Position = UDim2.new(0, 0, 1, -1), Size = UDim2.new(1, 0, 0, 1),
             ZIndex = 2, BackgroundColor3 = themes.preset.outline,
