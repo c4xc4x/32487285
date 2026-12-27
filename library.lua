@@ -1303,6 +1303,17 @@
             return math.floor(num * Multiplier + 0.5) / Multiplier
         end
 
+        -- Degradado vertical en gris que multiplica el color del tema (top y bottom: 0-255)
+        function Library:Shade(instance, theme, top, bottom)
+            instance.BackgroundColor3 = themes.preset[theme]
+            Library:Themify(instance, theme, "BackgroundColor3")
+            Library:Create("UIGradient", {
+                Parent = instance;
+                Rotation = 90;
+                Color = rgbseq{rgbkey(0, rgb(top, top, top)), rgbkey(1, rgb(bottom, bottom, bottom))};
+            })
+        end
+
         function Library:Themify(instance, theme, property)
             table.insert(themes.utility[theme][property], instance)
         end
@@ -2055,7 +2066,8 @@
                         Text = Cfg.Name;
                         Parent = Items.Button;
                         Name = "\0";
-                        BackgroundTransparency = 0;
+                        BackgroundTransparency = 1;
+                        ZIndex = 2;
                         Size = dim2(0, 0, 1, 0);
                         BorderSizePixel = 0;
                         AutomaticSize = Enum.AutomaticSize.XY;
@@ -2087,11 +2099,16 @@
                         BackgroundColor3 = themes.preset.gradient
                     });	Library:Themify(Items.Fill, "gradient", "BackgroundColor3")
                     
-                    local gradient = Library:Create( "UIGradient" , {
-                        Rotation = 90;
+                    Library:Shade(Items.Button, "inline", 165, 240)
+
+                    -- tab sin seleccionar: más oscuro abajo -> algo menos oscuro arriba
+                    Items.Off = Library:Create( "Frame" , {
                         Parent = Items.Button;
-                        Color = rgbseq{rgbkey(0, themes.preset.inline), rgbkey(1, themes.preset.gradient)}
-                    }); Library:SaveGradient(gradient, "Selected");
+                        Name = "\0";
+                        Size = dim2(1, 0, 1, 0);
+                        BorderSizePixel = 0;
+                    });
+                    Library:Shade(Items.Off, "gradient", 190, 125)
                     
                     Items.UIStroke = Library:Create( "UIStroke" , {
                         Color = themes.preset.outline;
@@ -2162,14 +2179,14 @@
                 
                 if Tab then
                     Library:Tween(Tab.Fill, {BackgroundTransparency = 1})
-                    Library:Tween(Tab.Background, {BackgroundTransparency = 0})
+                    Library:Tween(Tab.Off, {BackgroundTransparency = 0})
 
                     Tab.Page.Visible = false
                     Tab.Page.Parent = Library.Other
                 end
 
                 Library:Tween(Items.Fill, {BackgroundTransparency = 0})
-                Library:Tween(Items.Background, {BackgroundTransparency = 1})
+                Library:Tween(Items.Off, {BackgroundTransparency = 1})
 
                 Items.Page.Parent = self.Items.PageHolder
                 Items.Page.Visible = true
@@ -4744,11 +4761,7 @@
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
                 
-                local gradient = Library:Create( "UIGradient" , {
-                    Rotation = 90;
-                    Parent = Items.Background;
-                    Color = rgbseq{rgbkey(0, themes.preset.inline), rgbkey(1, themes.preset.gradient)}
-                }); Library:SaveGradient(gradient, "Selected");
+                Library:Shade(Items.Background, "inline", 165, 240)
                 
                 Items.Name = Library:Create( "TextLabel" , {
                     FontFace = Library.Font;
