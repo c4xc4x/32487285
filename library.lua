@@ -3201,14 +3201,24 @@
                     BorderColor3 = rgb(0, 0, 0);
                     BorderSizePixel = 0;
                     AutomaticSize = Cfg.Size and Enum.AutomaticSize.None or Enum.AutomaticSize.Y;
-                    BackgroundColor3 = themes.preset.outline
-                });	Library:Themify(Items.Section, "outline", "BackgroundColor3")
-                
-                Items.Inline = Library:Create( "Frame" , {
+                    BackgroundTransparency = 1
+                });
+
+                Items.Box = Library:Create( "Frame" , {
                     Parent = Items.Section;
-                    Size = dim2(1, -2, Cfg.Size and 1 or 0, -2);
                     Name = "\0";
-                    Position = dim2(0, 1, 0, 1);
+                    Position = dim2(0, 0, 0, 7);
+                    Size = dim2(1, 0, Cfg.Size and 1 or 0, Cfg.Size and -7 or 0);
+                    BorderSizePixel = 0;
+                    AutomaticSize = Cfg.Size and Enum.AutomaticSize.None or Enum.AutomaticSize.Y;
+                    BackgroundColor3 = themes.preset.outline
+                });	Library:Themify(Items.Box, "outline", "BackgroundColor3")
+
+                Items.Inline = Library:Create( "Frame" , {
+                    Parent = Items.Box;
+                    Size = dim2(1, -2, Cfg.Size and 1 or 0, 0);
+                    Name = "\0";
+                    Position = dim2(0, 1, 0, 0);
                     BorderColor3 = rgb(0, 0, 0);
                     BorderSizePixel = 0;
                     AutomaticSize = Cfg.Size and Enum.AutomaticSize.None or Enum.AutomaticSize.Y;
@@ -3236,7 +3246,7 @@
                     Parent = Items.Inline;
                     Name = "\0";
                     BackgroundTransparency = 1;
-                    Position = dim2(0, 6, 0, 20);
+                    Position = dim2(0, 6, 0, 12);
                     Size = dim2(1, -12, 0, 0);
                     BorderSizePixel = 0;
                     AutomaticSize = Enum.AutomaticSize.Y;
@@ -3256,9 +3266,9 @@
                         BorderColor3 = rgb(0, 0, 0);
                         ScrollBarThickness = 0;
                         Parent = Items.Inline;
-                        Size = dim2(1, -3, 1, -23);
+                        Size = dim2(1, -3, 1, -15);
                         TopImage = "rbxassetid://118750478739322";
-                        Position = dim2(0, 0, 0, 20);
+                        Position = dim2(0, 0, 0, 12);
                         BottomImage = "rbxassetid://74268315755026";
                         BackgroundTransparency = 1;
                         BackgroundColor3 = rgb(255, 255, 255)
@@ -3269,9 +3279,9 @@
                         BorderColor3 = rgb(0, 0, 0);
                         AnchorPoint = vec2(1, 0);
                         Name = "\0";
-                        Position = dim2(1, -2, 0, 19);
+                        Position = dim2(1, -2, 0, 11);
                         Parent = Items.Inline;
-                        Size = dim2(0, 4, 1, -21);
+                        Size = dim2(0, 4, 1, -13);
                         BorderSizePixel = 0;
                         BackgroundColor3 = themes.preset.outline
                     });	Library:Themify(Items.ScrollingLine, "outline", "BackgroundColor3")
@@ -3303,28 +3313,35 @@
                     Parent = Items.Inline
                 });
                 
-                local function titleLine()
+                local function piece(theme, px, py, w, h)
                     local line = Library:Create( "Frame" , {
                         Parent = Items.Section;
                         Name = "\0";
-                        Position = dim2(0, 5, 0, 7);
-                        Size = dim2(0, 4, 0, 2);
+                        Position = dim2(0, px, 0, py);
+                        Size = dim2(0, w, 0, h);
                         BorderSizePixel = 0;
                         ZIndex = 2;
-                        BackgroundColor3 = themes.preset.accent
-                    });	Library:Themify(line, "accent", "BackgroundColor3")
+                        BackgroundColor3 = themes.preset[theme]
+                    });	Library:Themify(line, theme, "BackgroundColor3")
 
-                    Library:Create( "UIGradient" , {
-                        Rotation = 90;
-                        Parent = line;
-                        Color = rgbseq{rgbkey(0, rgb(255, 255, 255)), rgbkey(1, rgb(158, 158, 158))}
-                    });
+                    if theme == "accent" then
+                        Library:Create( "UIGradient" , {
+                            Rotation = 90;
+                            Parent = line;
+                            Color = rgbseq{rgbkey(0, rgb(255, 255, 255)), rgbkey(1, rgb(158, 158, 158))}
+                        });
+                    end
 
                     return line
                 end
 
-                titleLine()
-                Items.Accent = titleLine()
+                piece("outline", 0, 6, 10, 1)
+                piece("outline", 0, 7, 1, 2)
+                piece("accent", 1, 7, 9, 2)
+                Items.TopOutline = piece("outline", 0, 6, 0, 1)
+                Items.Accent = piece("accent", 0, 7, 0, 2)
+                local edge = piece("outline", 0, 7, 1, 2)
+                edge.AnchorPoint, edge.Position = vec2(1, 0), dim2(1, 0, 0, 7)
 
                 Items.UITitle = Library:Create( "TextLabel" , {
                     FontFace = Library.TitleFace;
@@ -3348,16 +3365,18 @@
                 });
                 
                 local function fitLine()
-                    local start = 13 + math.ceil(Items.UITitle.TextBounds.X) + 5
+                    local start = 13 + math.ceil(Items.UITitle.TextBounds.X) + 3
+                    Items.TopOutline.Position = dim2(0, start, 0, 6)
+                    Items.TopOutline.Size = dim2(1, -start, 0, 1)
                     Items.Accent.Position = dim2(0, start, 0, 7)
-                    Items.Accent.Size = dim2(1, -start - 5, 0, 2)
+                    Items.Accent.Size = dim2(1, -start - 1, 0, 2)
                 end
                 Items.UITitle:GetPropertyChangedSignal("TextBounds"):Connect(fitLine)
                 fitLine()
 
                 Library:Create( "UIPadding" , {
                     PaddingBottom = dim(0, 1);
-                    Parent = Items.Section
+                    Parent = Items.Box
                 });                
             end;
 
