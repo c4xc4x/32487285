@@ -1062,35 +1062,11 @@ local Library do
             end
         end
 
-        Library.SetTextStrokes = function(self, Enabled)
-            if Enabled then
-                for Stroke in Library.HiddenStrokes do
-                    if Stroke.Parent then
-                        Stroke.Enabled = true
-                    end
-                    Library.HiddenStrokes[Stroke] = nil
-                end
-
-                Library.StrokesOff = false
-                return
-            end
-
-            if Library.StrokesOff or not Library.Holder then
-                return
-            end
-
-            Library.StrokesOff = true
-
-            for _, Object in Library.Holder.Instance:GetDescendants() do
-                if Object:IsA("UIStroke") and Object.Enabled and Object.ApplyStrokeMode == Enum.ApplyStrokeMode.Contextual then
-                    local Parent = Object.Parent
-                    if Parent and (Parent:IsA("TextLabel") or Parent:IsA("TextButton") or Parent:IsA("TextBox")) then
-                        Object.Enabled = false
-                        Library.HiddenStrokes[Object] = true
-                    end
-                end
-            end
-        end
+        -- Text outlines now use the TextLabel/TextButton's own built-in "Stroke" properties
+        -- (TextStrokeColor3 / TextStrokeTransparency) instead of a separate UIStroke instance,
+        -- so there is nothing to hide/restore/manage anymore. Kept as harmless no-ops in case
+        -- anything else in the file still calls them.
+        Library.SetTextStrokes = function(self, Enabled) end
 
         -- FIX: text outlines (titles / buttons) used to be disabled while dragging or resizing the UI.
         -- They are now NEVER hidden. For the old behaviour set: Library.HideStrokesWhileMoving = true
@@ -1100,50 +1076,9 @@ local Library do
         -- PERF FIX: the full GetDescendants() scan of the whole UI used to run twice per second, which caused
         -- a visible hitch every 0.5s. Nothing disables strokes anymore (HideStrokesWhileMoving = false), so the
         -- periodic call is now light (only Library.TextOutlines). Pass Full = true to force the old full scan.
-        Library.RestoreStrokes = function(self, Full)
-            if Library.HideStrokesWhileMoving or not Library.Holder then return end
-            if Full then
-                local Holders = {Library.Holder, Library.UnusedHolder}
-                for _, Holder in Holders do
-                    if not Holder or not Holder.Instance then continue end
-                    for _, Object in Holder.Instance:GetDescendants() do
-                        if Object:IsA("UIStroke") then
-                            local P = Object.Parent
-                            if P and (P:IsA("TextLabel") or P:IsA("TextButton") or P:IsA("TextBox")) and not Object.Enabled then
-                                Object.Enabled = true
-                            end
-                        end
-                    end
-                end
-            end
-            for Label, Stroke in Library.TextOutlines do
-                if Label.Parent and (not Stroke.Parent or Stroke.Parent ~= Label) then
-                    Stroke.Parent = Label
-                end
-                if Stroke.Parent and not Stroke.Enabled then
-                    Stroke.Enabled = true
-                end
-            end
-        end
-
+        Library.RestoreStrokes = function(self, Full) end
         Library.HideStrokesWhileMoving = false
-        Library.HoldTextStrokes = function(self)
-            if not Library.HideStrokesWhileMoving then
-                if Library.StrokesOff then
-                    Library:SetTextStrokes(true) -- in case any outline was left hidden
-                end
-                if Library.RestoreStrokes and os.clock() - (Library.LastStrokeRestore or 0) > 0.1 then
-                    Library.LastStrokeRestore = os.clock()
-                    Library:RestoreStrokes()
-                end
-                return
-            end
-
-            Library.StrokesOffUntil = os.clock() + 0.25
-            if not Library.StrokesOff then
-                Library:SetTextStrokes(false)
-            end
-        end
+        Library.HoldTextStrokes = function(self) end
 
         local SnapWorker = {Name = "snap_worker", Connection = nil}
         TableInsert(Library.Connections, SnapWorker)
@@ -1199,31 +1134,12 @@ local Library do
             end
         end)
 
+        -- Gives a label a black "double" behind its text (Roblox's built-in Stroke properties),
+        -- instead of a separate UIStroke instance. Transparency 0 = solid black, 1 = none.
         Library.AddTextOutline = function(self, Label, Transparency)
-            Transparency = Transparency or 0.35
-            Label.TextStrokeTransparency = 1
-
-            local Stroke = Library.TextOutlines[Label]
-            if not Stroke or not Stroke.Parent then
-                Stroke = Instance.new("UIStroke")
-                Stroke.Name = "\0"
-                Stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
-                Stroke.LineJoinMode = Enum.LineJoinMode.Miter
-                Stroke.Thickness = 1
-                Stroke.Color = Color3.fromRGB(0, 0, 0)
-                Stroke.Parent = Label
-                Library.TextOutlines[Label] = Stroke
-
-                -- Guard: if anything disables this outline (drag / resize / font refresh), turn it back on.
-                Stroke:GetPropertyChangedSignal("Enabled"):Connect(function()
-                    if not Stroke.Enabled and not Library.HideStrokesWhileMoving then
-                        Stroke.Enabled = true
-                    end
-                end)
-            end
-
-            Stroke.Transparency = Transparency
-            return Stroke
+            Label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+            Label.TextStrokeTransparency = Transparency or 0.35
+            return Label
         end
 
         Library.UbuntuBoldFont = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Bold)
@@ -6066,13 +5982,16 @@ local Library do
                     SortOrder = Enum.SortOrder.LayoutOrder
                 })
 
+                -- "Side" is now a full-width horizontal bar of tab buttons just under the
+                -- top bar (TABBAR_H tall), instead of a narrow column down the left edge.
+                local TABBAR_H = 34
                 Items["Side"] = Instances:Create("Frame", {
                     Parent = Items["MainFrame"].Instance,
                     Name = "\0",
                     BackgroundTransparency = 1,
                     Position = UDim2New(0, 0, 0, 46),
                     BorderColor3 = FromRGB(0, 0, 0),
-                    Size = UDim2New(0, 74, 1, -71),
+                    Size = UDim2New(1, 0, 0, TABBAR_H),
                     BorderSizePixel = 0,
                     BackgroundColor3 = FromRGB(255, 255, 255)
                 })
@@ -6081,9 +6000,8 @@ local Library do
                     Parent = Items["Side"].Instance,
                     Name = "\0",
                     BackgroundTransparency = 1,
-                    Position = UDim2New(0, 0, 0, 13),
                     BorderColor3 = FromRGB(0, 0, 0),
-                    Size = UDim2New(1, 0, 1, -13),
+                    Size = UDim2New(1, 0, 1, 0),
                     BorderSizePixel = 0,
                     BackgroundColor3 = FromRGB(255, 255, 255)
                 })
@@ -6091,12 +6009,12 @@ local Library do
                 Instances:Create("Frame", {
                     Parent = Items["Side"].Instance,
                     Name = "\0",
-                    AnchorPoint = Vector2New(1, 0),
-                    Position = UDim2New(1, 0, 0, 0),
+                    AnchorPoint = Vector2New(0, 1),
+                    Position = UDim2New(0, 0, 1, 0),
                     BorderColor3 = FromRGB(0, 0, 0),
-                    Size = UDim2New(0, 1, 1, 0),
+                    Size = UDim2New(1, 0, 0, 1),
                     BorderSizePixel = 0,
-                    BackgroundColor3 = FromRGB(0, 0, 0) -- left sidebar divider: always black
+                    BackgroundColor3 = FromRGB(0, 0, 0) -- divider under the tab bar: always black
                 })
 
                 Window.Items = Items
@@ -6329,9 +6247,9 @@ local Library do
                     Name = "\0",
                     Visible = false,
                     BackgroundTransparency = 1,
-                    Position = UDim2New(0, 75, 0, 45),
+                    Position = UDim2New(0, 0, 0, 80),
                     BorderColor3 = FromRGB(0, 0, 0),
-                    Size = UDim2New(1, -75, 1, -70),
+                    Size = UDim2New(1, 0, 1, -105),
                     BorderSizePixel = 0,
                     BackgroundColor3 = FromRGB(255, 255, 255)
                 })
@@ -6350,7 +6268,16 @@ local Library do
                 Instances:Create("UIListLayout", {
                     Parent = Items["SubPages"].Instance,
                     Name = "\0",
+                    FillDirection = Enum.FillDirection.Horizontal,
+                    VerticalAlignment = Enum.VerticalAlignment.Center,
+                    Padding = UDimNew(0, 4),
                     SortOrder = Enum.SortOrder.LayoutOrder
+                })
+
+                Instances:Create("UIPadding", {
+                    Parent = Items["SubPages"].Instance,
+                    Name = "\0",
+                    PaddingLeft = UDimNew(0, 14)
                 })
 
                 Items["Inactive"]:OnHover(function()
@@ -6380,9 +6307,9 @@ local Library do
                     Library:FadeContent(Items["PageContent"].Instance, 0.30)
 
                     local Content = Items["PageContent"].Instance
-                    Content.Position = UDim2New(0, 75 + 45, 0, 45)
+                    Content.Position = UDim2New(0, 0, 0, 80 + 20)
                     TweenService:Create(Content, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
-                        Position = UDim2New(0, 75, 0, 45)
+                        Position = UDim2New(0, 0, 0, 80)
                     }):Play()
                 end
                 Items["SubPages"].Instance.Visible = Bool
@@ -6420,7 +6347,7 @@ local Library do
                 Page = self,
 
                 Name = Data.Name or Data.name or "SubPage",
-                Text = Data.Text or Data.text,
+                Text = Data.Text or Data.text or Data.Name or Data.name or "SubPage",
                 IconSize = Data.IconSize or Data.iconsize or 18,
                 Icon = Data.Icon or Data.icon or Library.SubIcons[#self.SubPages + 1] or "rbxassetid://86962395649126",
                 Items = { },
@@ -6437,7 +6364,8 @@ local Library do
                     Text = "",
                     AutoButtonColor = false,
                     BackgroundTransparency = 1,
-                    Size = UDim2New(1, 0, 0, 49),
+                    Size = UDim2New(0, 0, 1, 0),
+                    AutomaticSize = Enum.AutomaticSize.X,
                     BorderSizePixel = 0,
                     TextSize = 12,
                     BackgroundColor3 = FromRGB(255, 255, 255)
@@ -6478,11 +6406,12 @@ local Library do
                         Name = "\0",
                         FontFace = Library.SectionTitleFont,
                         Text = Page.Text,
-                        TextSize = Data.TextSize or 16,
+                        TextSize = Data.TextSize or 14,
                         TextColor3 = Library.Theme["Inactive Text"],
                         BorderColor3 = FromRGB(0, 0, 0),
                         AnchorPoint = Vector2New(0.5, 0.5),
-                        Size = UDim2New(1, 0, 0, 20),
+                        Size = UDim2New(0, 0, 1, 0),
+                        AutomaticSize = Enum.AutomaticSize.X,
                         BackgroundTransparency = 1,
                         Position = UDim2New(0.5, 0, 0.5, 0),
                         BorderSizePixel = 0,
@@ -6490,6 +6419,13 @@ local Library do
                     })  Items["Icon"]:AddToTheme({TextColor3 = function()
                         return Library.Theme["Inactive Text"]
                     end})
+
+                    Instances:Create("UIPadding", {
+                        Parent = Items["Icon"].Instance,
+                        Name = "\0",
+                        PaddingLeft = UDimNew(0, 14),
+                        PaddingRight = UDimNew(0, 14)
+                    })
                 else
                     Items["Icon"] = Instances:Create("ImageLabel", {
                         Parent = Items["Inactive"].Instance,
@@ -9245,26 +9181,6 @@ local Library do
                     Data = Data or { }
 
                     local TabPage = FirstPage()
-                    local TabHeight = tonumber(Data.Height or Data.height) or 49
-
-                    local Available = Window.Items["PageHolder"].Instance.AbsoluteSize.Y
-                    if Available <= 0 then
-                        Available = Window.Items["MainFrame"].Instance.Size.Y.Offset - 84
-                    end
-
-                    local Used = 0
-                    for _, Other in TabPage.SubPages do
-                        local Button = Other.Items["Inactive"].Instance
-                        local Size = Button.AbsoluteSize.Y
-                        if Size <= 0 then
-                            Size = Button.Size.Y.Offset
-                        end
-                        Used += Size
-                    end
-
-                    if Used + TabHeight > Available then
-                        error(StringFormat("no space for more tabs (%d/%d px)", MathFloor(Used + TabHeight), MathFloor(Available)), 2)
-                    end
 
                     local Sub = TabPage:SubPage({
                         Name = Data.Name or Data.name or "Tab",
@@ -9272,7 +9188,6 @@ local Library do
                         Icon = ResolveIcon(Data.Icon or Data.icon),
                         IconSize = Data.IconSize or Data.iconsize
                     })
-                    Sub.Items["Inactive"].Instance.Size = UDim2New(1, 0, 0, TabHeight)
                     if Data.AutoDepend == false then Sub.NoAutoDepend = true end
                     TableInsert(Inst.SubPages, Sub)
                     return WrapTab(Sub)
