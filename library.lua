@@ -3317,7 +3317,7 @@
                     Name = "\0";
                     Size = dim2(1, 0, 0, 11);
                     BorderSizePixel = 0;
-                    TextSize = 14;
+                    TextSize = 12;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
 
@@ -3537,7 +3537,7 @@
                     Name = "\0";
                     Size = dim2(1, 0, 0, 25);
                     BorderSizePixel = 0;
-                    TextSize = 14;
+                    TextSize = 12;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
                 
@@ -3765,7 +3765,7 @@
                         Name = "\0";
                         Size = dim2(1, 0, 0, 32);
                         BorderSizePixel = 0;
-                        TextSize = 14;
+                        TextSize = 12;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
 
@@ -4107,7 +4107,7 @@
                     Name = "\0";
                     Size = dim2(1, 0, 0, 11);
                     BorderSizePixel = 0;
-                    TextSize = 14;
+                    TextSize = 12;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
                 
@@ -4206,7 +4206,7 @@
                     Name = "\0";
                     Size = dim2(1, 0, 0, 32);
                     BorderSizePixel = 0;
-                    TextSize = 14;
+                    TextSize = 12;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
                 
@@ -4685,7 +4685,7 @@
                     Size = dim2(1, 0, 0, 0);
                     BorderSizePixel = 0;
                     AutomaticSize = Enum.AutomaticSize.Y;
-                    TextSize = 14;
+                    TextSize = 12;
                     BackgroundColor3 = rgb(255, 255, 255)
                 });
                 
@@ -4761,8 +4761,11 @@
             local ConfigText; 
 
             local Tab = window:Tab({Name = "Settings"})
+            local Subs = Library:SubTabs(Tab)
+            local ConfigsTab, MenuTab, ThemeTab = Subs:Tab({Name = "Configs"}), Subs:Tab({Name = "Menu"}), Subs:Tab({Name = "Theme"})
+            Library.SettingsMenuTab = MenuTab
 
-            local Section = Tab:Section({Name = "Main", Side = "Left"})
+            local Section = ConfigsTab:Section({Name = "Configs", Side = "Left"})
             ConfigHolder = Section:Dropdown({Name = "Configs", Options = {"Report", "This", "Error", "To", "Finobe"}, Callback = function(option) if Text then Text.Set(option) end end, Flag = "config_Name_list"}); Library:UpdateConfigList()
             window.Tweening = true
             Text = Section:Textbox({Name = "Config Name:", Flag = "config_Name_text", Callback = function(text)
@@ -4798,7 +4801,7 @@
 
             delay(2, function() window.Tweening = false end)
 
-            local Section = Tab:Section({Name = "Other", Side = "Right"})
+            local Section = MenuTab:Section({Name = "Menu", Side = "Left"})
             Section:Toggle({Name = "Watermark", Flag = "Watermark", Default = true, Callback = window.ToggleWatermark})
             Section:Toggle({Name = "Keybind List", Flag = "KeybindList", Default = true, Callback = window.ToggleKeybindList})
             Section:Toggle({Name = "Toggle Status", Flag = "Status", Callback = window.ToggleStatus})
@@ -4811,6 +4814,7 @@
                 Library.TweeningSpeed = int
             end})
 
+            Section = ThemeTab:Section({Name = "Theme", Side = "Left"})
             Section:Label({Name = "Inline"}):Colorpicker({Flag = "Inline", Callback = function(color, alpha) 
                 Library:RefreshTheme("inline", color) 
 
@@ -5082,13 +5086,86 @@ do
         return kb
     end
 
+    function Core:SubTabs(tab)
+        local page = tab.Items.Page
+        for _, c in page:GetChildren() do c:Destroy() end
+
+        local function frame(parent, props)
+            props.Parent = parent
+            props.BorderSizePixel = 0
+            return Core:Create("Frame", props)
+        end
+        local function fade(instance)
+            local g = Core:Create("UIGradient", {
+                Parent = instance, Rotation = 90,
+                Color = ColorSequence.new(themes.preset.gradient, themes.preset.background),
+            })
+            Core:SaveGradient(g, "Deselected")
+        end
+
+        local holder = frame(page, { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
+        local strip = frame(holder, { Size = UDim2.new(1, 0, 0, 22), BackgroundColor3 = Color3.new(1, 1, 1) })
+        fade(strip)
+        local buttons = frame(strip, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -1) })
+        Core:Create("UIListLayout", {
+            Parent = buttons, FillDirection = Enum.FillDirection.Horizontal,
+            SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, -1),
+        })
+        Core:Create("UIPadding", { Parent = buttons, PaddingTop = UDim.new(0, 3), PaddingLeft = UDim.new(0, 1) })
+        local line = frame(strip, {
+            Position = UDim2.new(0, 0, 1, -1), Size = UDim2.new(1, 0, 0, 1),
+            ZIndex = 2, BackgroundColor3 = themes.preset.outline,
+        })
+        Core:Themify(line, "outline", "BackgroundColor3")
+
+        local pages = frame(holder, {
+            BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 23), Size = UDim2.new(1, 0, 1, -23),
+        })
+        local cover = frame(pages, {
+            BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5,
+            BackgroundColor3 = themes.preset.background,
+        })
+        Core:Themify(cover, "background", "BackgroundColor3")
+        local coverTop = frame(cover, {
+            BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 20), ZIndex = 5, BackgroundColor3 = Color3.new(1, 1, 1),
+        })
+        fade(coverTop)
+
+        local mini = { Items = { Buttons = buttons, PageHolder = pages, Fade = cover, FadeGradient = coverTop } }
+        local group = {}
+        function group:Tab(props)
+            local t = Core.Tab(mini, props)
+            for index, side in { "Left", "Right" } do
+                local old = t.Items[side]
+                local column = Core:Create("ScrollingFrame", {
+                    Parent = t.Items.Page, LayoutOrder = index, Visible = false,
+                    BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromOffset(100, 100),
+                    CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+                    ScrollingDirection = Enum.ScrollingDirection.Y, ScrollBarThickness = 2,
+                    ScrollBarImageColor3 = themes.preset.accent,
+                })
+                Core:Themify(column, "accent", "ScrollBarImageColor3")
+                Core:Create("UIListLayout", { Parent = column, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder })
+                Core:Create("UIPadding", { Parent = column, PaddingLeft = UDim.new(0, 1), PaddingRight = UDim.new(0, 3), PaddingBottom = UDim.new(0, 2) })
+                column.ChildAdded:Connect(function(child)
+                    if child:IsA("GuiObject") then column.Visible = true end
+                end)
+                old:Destroy()
+                t.Items[side] = column
+            end
+            return t
+        end
+        return group
+    end
+
     local Section = {}
     Section.__index = Section
 
     function Section:Toggle(d)
+        local target, holder = self:Target(d)
         local W = { Value = d.Default and true or false }
-        local raw, added = track(self.Holder, function()
-            return RawToggle(self.Raw, {
+        local raw, added = track(holder, function()
+            return RawToggle(target, {
                 Name = d.Name, Flag = flagOf(d), Default = W.Value,
                 Callback = function(v)
                     W.Value = v
@@ -5104,18 +5181,19 @@ do
         end
         function W:Colorpicker(data) return addColorpicker(raw, data) end
         function W:Keybind(data) return addKeybind(raw, data) end
-        return visibility(W, added)
+        return self:Finish(W, added)
     end
 
     function Section:Slider(d)
-        local raw, added = track(self.Holder, function()
-            return RawSlider(self.Raw, {
+        local target, holder = self:Target(d)
+        local raw, added = track(holder, function()
+            return RawSlider(target, {
                 Name = d.Name or "", Flag = flagOf(d), Min = d.Min or 0, Max = d.Max or 100,
                 Decimal = d.Decimals or 1, Suffix = d.Suffix or "",
                 Default = d.Default or d.Min or 0, Callback = d.Callback,
             })
         end)
-        return visibility({
+        return self:Finish({
             Set = function(_, v) raw.Set(v) end,
             Get = function() return raw.Value end,
         }, added)
@@ -5128,8 +5206,9 @@ do
         local default = d.Default
         if default == "" then default = nil end
         if d.Multi and type(default) == "string" then default = { default } end
-        local raw, added = track(self.Holder, function()
-            return RawDropdown(self.Raw, {
+        local target, holder = self:Target(d)
+        local raw, added = track(holder, function()
+            return RawDropdown(target, {
                 Name = d.Name, Flag = flag, Options = options, Multi = d.Multi or false,
                 Default = default, Callback = d.Callback,
             })
@@ -5138,7 +5217,7 @@ do
             options = table.clone(list or {})
             raw.RefreshOptions(options)
         end
-        return visibility({
+        return self:Finish({
             Set = function(_, v) raw.Set(v) end,
             Get = function() return Core.Flags[flag] end,
             Refresh = function(_, list) refresh(list) end,
@@ -5152,62 +5231,112 @@ do
 
     function Section:Label(d)
         if type(d) ~= "table" then d = { Name = tostring(d or "") } end
-        local raw, added = track(self.Holder, function()
-            return RawLabel(self.Raw, { Name = d.Name or "" })
+        local target, holder = self:Target(d)
+        local raw, added = track(holder, function()
+            return RawLabel(target, { Name = d.Name or "" })
         end)
         local W = { Items = { Text = { Instance = raw.Items.Name } } }
         function W:SetText(t) raw.Set(t) end
         function W:Colorpicker(data) return addColorpicker(raw, data) end
         function W:Keybind(data) return addKeybind(raw, data) end
-        return visibility(W, added)
+        return self:Finish(W, added)
     end
 
     function Section:Textbox(d)
-        local raw, added = track(self.Holder, function()
-            return RawTextbox(self.Raw, {
+        local target, holder = self:Target(d)
+        local raw, added = track(holder, function()
+            return RawTextbox(target, {
                 Name = d.Name or "", Flag = flagOf(d), Default = d.Default or "",
                 PlaceHolder = d.Placeholder, Callback = d.Callback,
             })
         end)
-        return visibility({
+        return self:Finish({
             Set = function(_, v) raw.Set(v) end,
             Get = function() return Core.Flags[raw.Flag] end,
         }, added)
     end
 
     function Section:Button(d)
-        local _, added = track(self.Holder, function()
-            return RawButton(self.Raw, { Name = d.Name, Callback = d.Callback })
+        local target, holder = self:Target(d)
+        local _, added = track(holder, function()
+            return RawButton(target, { Name = d.Name, Callback = d.Callback })
         end)
-        return visibility({ Press = function() if d.Callback then d.Callback() end end }, added)
+        return self:Finish({ Press = function() if d.Callback then d.Callback() end end }, added)
     end
 
-    local function wrapSection(tab, name, side)
-        local raw = RawSection(tab, { Name = name, Side = side })
-        local holder = raw.Items.Elements
-        local spacer, dummy
-        local items = setmetatable({
-            Outline = { Instance = raw.Items.Section },
-            ElementsHolder = { Instance = holder },
-            Text = { Instance = raw.Items.UITitle },
-        }, {
-            __index = function(_, k)
-                if k == "Background" then
-                    if not spacer then
-                        spacer = Instance.new("Frame")
-                        spacer.BackgroundTransparency = 1
-                        spacer.BorderSizePixel = 0
-                        spacer.Size = UDim2.new(1, 0, 0, 29)
-                        spacer.Parent = holder
-                    end
-                    return { Instance = spacer }
-                elseif k == "Elements" then
-                    dummy = dummy or Instance.new("Frame")
-                    return { Instance = dummy }
-                end
+    function Section:Finish(obj, added)
+        if self.NoHide then
+            function obj:SetVisibility() end
+            return obj
+        end
+        return visibility(obj, added)
+    end
+
+    function Section:Target(d)
+        local raw = self.Route(d)
+        return raw, raw.Items.Elements
+    end
+
+    local function wrap(route, noHide)
+        local items = setmetatable({}, {
+            __index = function(t, k)
+                local dummy = { Instance = Instance.new("Frame") }
+                rawset(t, k, dummy)
+                return dummy
             end,
         })
-        return setmetatable({ Raw = raw, Holder = holder, Items = items }, Section)
+        return setmetatable({ Route = route, NoHide = noHide, Items = items }, Section)
+    end
+
+    local COLUMN_LIMIT = 13
+
+    local function columns(tab, leftName, rightName, goesRight)
+        local made, count = {}, 0
+        return function(d)
+            count += 1
+            local side
+            if goesRight then
+                side = goesRight(tostring(d.Name or "")) and "Right" or "Left"
+            else
+                side = count > COLUMN_LIMIT and "Right" or "Left"
+            end
+            if not made[side] then
+                made[side] = RawSection(tab, { Name = side == "Left" and leftName or rightName, Side = side })
+            end
+            return made[side]
+        end
+    end
+
+    local function aimExtras(name)
+        for _, pattern in { "FOV", "Snapline", "Checks", "Targets", "Notifications", "Max distance" } do
+            if name:find(pattern, 1, true) then return true end
+        end
+        return false
+    end
+
+    local function scriptSection(group, name)
+        if name == "Aimlock" or name == "Silent Aim" then
+            return wrap(columns(group:Tab({ Name = name }), name, "FOV & Checks", aimExtras))
+        elseif name == "Players" then
+            local routes = {}
+            for _, kind in { "Player", "NPC", "Self" } do
+                routes[kind] = columns(group:Tab({ Name = kind }), kind, kind .. " extra")
+            end
+            local last = "Player"
+            return wrap(function(d)
+                local flag = tostring(d.Flag or "")
+                if flag:find("^pc_npc") or flag == "pc_rig_team" then
+                    last = "NPC"
+                elseif flag:find("^pc_self") then
+                    last = "Self"
+                elseif flag ~= "" then
+                    last = "Player"
+                end
+                return routes[last](d)
+            end, true)
+        end
+        local label = name == "Player" and "Aura" or name
+        return wrap(columns(group:Tab({ Name = label }), label, label .. " extra"))
     end
 
     local themeKeys = {
@@ -5237,7 +5366,7 @@ do
     end
 
     function Core:Alert(kind, text, duration)
-        if tostring(text):find("^ESP layout") then return end
+        if tostring(text):find("layout", 1, true) then return end
         Core:Notification(tostring(kind) .. " (" .. tostring(text) .. ")", duration)
     end
 
@@ -5250,6 +5379,14 @@ do
         Core.SetFlags = Core.ConfigFlags
         Core.MenuFont, Core.TitleFont, Core.SectionTitleFont = Core.Font, Core.Font, Core.Font
         Core.MenuOpen = true
+
+        local function crisp(o)
+            if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
+                o:SetAttribute("pc_outlined", true)
+            end
+        end
+        for _, o in Core.Items:GetDescendants() do crisp(o) end
+        Core.Items.DescendantAdded:Connect(crisp)
 
         window = { Items = { MainFrame = { Instance = rawWindow.Items.Window } }, Pages = {}, IsOpen = true }
         local toggleMenu = rawWindow.ToggleMenu
@@ -5264,14 +5401,10 @@ do
         function window:Page()
             local page = { SubPages = {} }
             function page:SubPage(d)
-                local tab = rawWindow:Tab({ Name = d.Name or "Tab" })
-                local sub = { Name = d.Name, Items = {}, Count = 0 }
+                local group = Core:SubTabs(rawWindow:Tab({ Name = d.Name or "Tab" }))
+                local sub = { Name = d.Name, Items = {} }
                 function sub:Section(s)
-                    sub.Count += 1
-                    local side = (s.Side == 2 or s.Side == "Right") and "Right"
-                        or (s.Side == 1 or s.Side == "Left") and "Left"
-                        or (sub.Count % 2 == 0 and "Right" or "Left")
-                    return wrapSection(tab, s.Name or "", side)
+                    return scriptSection(group, s.Name or "General")
                 end
                 page.SubPages[#page.SubPages + 1] = sub
                 return sub
@@ -5344,18 +5477,117 @@ do
         return preview
     end
 
-    function Core:CreateSettingsPage()
-        local settingsTab
-        rawWindow.Tab = function(self, props)
-            settingsTab = Core.Tab(self, props)
-            return settingsTab
-        end
-        local ok, err = pcall(RawConfigs, Core, rawWindow)
-        rawWindow.Tab = nil
-        if not ok then warn("Settings tab: " .. tostring(err)) end
-        if not settingsTab then return end
+    function Core:PlayerList()
+        Core.WantPlayerList = true
+    end
 
-        local menu = wrapSection(settingsTab, "Menu", "Right")
+    local function buildPlayerList()
+        local Players = game:GetService("Players")
+        local me = Players.LocalPlayer
+        getgenv().PlayerPriority = getgenv().PlayerPriority or {}
+        local priority = getgenv().PlayerPriority
+        local colors = { Friendly = Color3.fromRGB(110, 200, 255), Enemy = Color3.fromRGB(255, 70, 70) }
+
+        local tab = rawWindow:Tab({ Name = "Players" })
+        local listSection = RawSection(tab, { Name = "Player list", Side = "Left" })
+        local info = RawSection(tab, { Name = "Info", Side = "Right" })
+
+        local selected, filter, rows = nil, "", {}
+        local refresh, list
+
+        RawTextbox(listSection, {
+            Name = "Search", Flag = "compat_pl_search", PlaceHolder = "name...",
+            Callback = function(text)
+                filter = tostring(text or ""):lower()
+                if refresh then refresh() end
+            end,
+        })
+        list = Core:Create("ScrollingFrame", {
+            Parent = listSection.Items.Elements, BackgroundTransparency = 1, BorderSizePixel = 0,
+            Size = UDim2.new(1, -8, 0, 330), CanvasSize = UDim2.new(),
+            AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 2,
+        })
+        Core:Create("UIListLayout", { Parent = list, SortOrder = Enum.SortOrder.LayoutOrder })
+
+        local avatar = Core:Create("ImageLabel", {
+            Parent = info.Items.Elements, BorderSizePixel = 0, Size = UDim2.fromOffset(64, 64),
+            BackgroundColor3 = themes.preset.inline,
+        })
+        local nameLabel = RawLabel(info, { Name = "Name: -" })
+        local displayLabel = RawLabel(info, { Name = "Display: -" })
+        local idLabel = RawLabel(info, { Name = "User Id: -" })
+
+        local syncing = false
+        local prio = RawDropdown(info, {
+            Name = "Priority", Flag = "compat_pl_priority",
+            Options = { "Neutral", "Friendly", "Enemy" }, Default = "Neutral",
+            Callback = function(v)
+                if syncing or not selected then return end
+                priority[selected.UserId] = v ~= "Neutral" and v or nil
+                if refresh then refresh() end
+            end,
+        })
+
+        local function select(plr)
+            selected = plr
+            nameLabel.Set("Name: " .. (plr and plr.Name or "-"))
+            displayLabel.Set("Display: " .. (plr and plr.DisplayName or "-"))
+            idLabel.Set("User Id: " .. (plr and tostring(plr.UserId) or "-"))
+            avatar.Image = plr and ("rbxthumb://type=AvatarHeadShot&id=" .. plr.UserId .. "&w=150&h=150") or ""
+            syncing = true
+            prio.Set(plr and priority[plr.UserId] or "Neutral")
+            syncing = false
+            refresh()
+        end
+
+        refresh = function()
+            for _, row in rows do row:Destroy() end
+            table.clear(rows)
+            local all = Players:GetPlayers()
+            table.sort(all, function(a, b) return a.Name:lower() < b.Name:lower() end)
+            for order, plr in all do
+                if filter == "" or plr.Name:lower():find(filter, 1, true) or plr.DisplayName:lower():find(filter, 1, true) then
+                    local tag = plr == me and "Local" or priority[plr.UserId] or "Neutral"
+                    local row = Core:Create("TextButton", {
+                        Parent = list, LayoutOrder = order, AutoButtonColor = false, BorderSizePixel = 0,
+                        Size = UDim2.new(1, -4, 0, 20), BackgroundColor3 = themes.preset.inline,
+                        BackgroundTransparency = selected == plr and 0 or 1, Text = "",
+                    })
+                    for _, cell in { { plr.Name, 6, UDim2.new(1, -76, 1, 0), 0 }, { tag, -66, UDim2.new(0, 64, 1, 0), 1 } } do
+                        local label = Core:Create("TextLabel", {
+                            Parent = row, BackgroundTransparency = 1, FontFace = Core.Font, TextSize = 12,
+                            Text = cell[1], Size = cell[3], Position = UDim2.new(cell[4], cell[2], 0, 0),
+                            TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+                            TextColor3 = colors[tag] or themes.preset.text_color,
+                        })
+                        Core:Create("UIStroke", { Parent = label, LineJoinMode = Enum.LineJoinMode.Miter })
+                    end
+                    row.MouseButton1Click:Connect(function() select(plr) end)
+                    rows[#rows + 1] = row
+                end
+            end
+        end
+
+        Core:Connection(Players.PlayerAdded, function() refresh() end)
+        Core:Connection(Players.PlayerRemoving, function(plr)
+            if selected == plr then select(nil) end
+            task.defer(refresh)
+        end)
+        refresh()
+    end
+
+    function Core:CreateSettingsPage()
+        if Core.WantPlayerList then
+            local okList, errList = pcall(buildPlayerList)
+            if not okList then warn("Player list: " .. tostring(errList)) end
+        end
+
+        local ok, err = pcall(RawConfigs, Core, rawWindow)
+        if not ok then warn("Settings tab: " .. tostring(err)) end
+        if not Core.SettingsMenuTab then return end
+
+        local extra = RawSection(Core.SettingsMenuTab, { Name = "Extra", Side = "Right" })
+        local menu = wrap(function() return extra end)
         menu:Toggle({
             Name = "ESP preview", Flag = "compat_esp_preview", Default = false,
             Callback = function(v)
