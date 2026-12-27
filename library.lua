@@ -182,6 +182,13 @@
         })
 
         Library.Font = Font.new(Verdana, Enum.FontWeight.Regular, Enum.FontStyle.Normal);
+
+        -- Misma Tahoma que usa el ESP: título de la ventana y de las secciones
+        local TahomaBold = RegisterFont("pcTahomaTitle", 400, "Normal", {
+            Id = "pcTahomaTitle.ttf",
+            Font = game:HttpGet("https://github.com/i77lhm/storage/raw/refs/heads/main/fonts/tahoma_bold.ttf"),
+        })
+        Library.TitleFace = Font.new(TahomaBold, Enum.FontWeight.Regular, Enum.FontStyle.Normal);
     end
 --
 
@@ -1685,7 +1692,7 @@
                     });	Library:Themify(Items.Outline, "outline", "BackgroundColor3")
                     
                     Items.UITitle = Library:Create( "TextLabel" , {
-                        FontFace = Library.Font;
+                        FontFace = Library.TitleFace;
                         TextColor3 = themes.preset.text_color;
                         BorderColor3 = rgb(0, 0, 0);
                         Text = Cfg.Name;
@@ -2045,6 +2052,9 @@
                 Items = {};
             }
 
+            local list = self.Items.Buttons:FindFirstChildOfClass("UIListLayout")
+            if list then list.HorizontalFlex = Enum.UIFlexAlignment.Fill end
+
             local Items = Cfg.Items; do 
                 -- Tab buttons 
                     Items.Button = Library:Create( "TextButton" , {
@@ -2068,7 +2078,7 @@
                         Name = "\0";
                         BackgroundTransparency = 1;
                         ZIndex = 2;
-                        Size = dim2(0, 0, 1, 0);
+                        Size = dim2(1, 0, 1, 0);
                         BorderSizePixel = 0;
                         AutomaticSize = Enum.AutomaticSize.XY;
                         TextSize = 12;
@@ -2315,7 +2325,7 @@
                 
                 Items.UITitle = Library:Create( "TextLabel" , {
                     LayoutOrder = -1;
-                    FontFace = Library.Font;
+                    FontFace = Library.TitleFace;
                     TextColor3 = themes.preset.text_color;
                     BorderColor3 = rgb(0, 0, 0);
                     Text = "Name";
@@ -2336,7 +2346,7 @@
                 
                 Items.UITitle = Library:Create( "TextLabel" , {
                     LayoutOrder = -1;
-                    FontFace = Library.Font;
+                    FontFace = Library.TitleFace;
                     TextColor3 = themes.preset.text_color;
                     BorderColor3 = rgb(0, 0, 0);
                     Text = "UserId";
@@ -2357,7 +2367,7 @@
                 
                 Items.UITitle = Library:Create( "TextLabel" , {
                     LayoutOrder = -1;
-                    FontFace = Library.Font;
+                    FontFace = Library.TitleFace;
                     TextColor3 = themes.preset.text_color;
                     BorderColor3 = rgb(0, 0, 0);
                     Text = "Priority";
@@ -3307,7 +3317,7 @@
                 });	Library:Themify(Items.Outline, "outline", "BackgroundColor3")
                 
                 Items.UITitle = Library:Create( "TextLabel" , {
-                    FontFace = Library.Font;
+                    FontFace = Library.TitleFace;
                     TextColor3 = themes.preset.text_color;
                     BorderColor3 = rgb(0, 0, 0);
                     Text = Cfg.Name;
@@ -5143,8 +5153,12 @@ do
         end
 
         local holder = frame(page, { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
-        local strip = frame(holder, { Size = UDim2.new(1, 0, 0, 22), BackgroundColor3 = Color3.new(1, 1, 1) })
-        fade(strip)
+        local strip = frame(holder, { Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1 })
+        local backdrop = frame(strip, {
+            Position = UDim2.fromOffset(0, 1), Size = UDim2.new(1, 0, 1, -1), ZIndex = 0,
+            BackgroundColor3 = Color3.new(1, 1, 1),
+        })
+        fade(backdrop)
         local buttons = frame(strip, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -3) })
         Core:Create("UIListLayout", {
             Parent = buttons, FillDirection = Enum.FillDirection.Horizontal,
@@ -5416,10 +5430,10 @@ do
 
     Core.Window = function(self, data)
         data = data or {}
-        rawWindow = RawWindow(Core, { Name = data.Name or "pchaxx13", Size = UDim2.fromOffset(600, 520) })
+        rawWindow = RawWindow(Core, { Name = data.Name or "pchaxx13", Size = UDim2.fromOffset(500, 600) })
         Core.Holder = { Instance = Core.Items }
         Core.SetFlags = Core.ConfigFlags
-        Core.MenuFont, Core.TitleFont, Core.SectionTitleFont = Core.Font, Core.Font, Core.Font
+        Core.MenuFont, Core.TitleFont, Core.SectionTitleFont = Core.Font, Core.TitleFace, Core.TitleFace
         Core.MenuOpen = true
 
         -- sombra de texto nativa (UIShadow en modo Text) en lugar de contornos
@@ -5461,7 +5475,7 @@ do
             Core:Connection(root.DescendantAdded, style)
         end
 
-        window = { Items = { MainFrame = { Instance = rawWindow.Items.Window } }, Pages = {}, IsOpen = true }
+        window = { Items = { MainFrame = { Instance = Instance.new("Frame") } }, Pages = {}, IsOpen = true }
         local toggleMenu = rawWindow.ToggleMenu
         function window:SetOpen(bool)
             window.IsOpen = bool and true or false
@@ -5521,7 +5535,7 @@ do
         })
         Core:Themify(line, "accent", "BackgroundColor3")
         local title = Core:Create("TextLabel", {
-            Parent = panel, BackgroundTransparency = 1, FontFace = Core.Font, TextSize = 12,
+            Parent = panel, BackgroundTransparency = 1, FontFace = Core.TitleFace, TextSize = 12,
             Text = "ESP Preview", TextColor3 = themes.preset.text_color,
             Position = UDim2.fromOffset(6, 4), Size = UDim2.new(1, -12, 0, 18),
             TextXAlignment = Enum.TextXAlignment.Left,
