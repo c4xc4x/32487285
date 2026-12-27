@@ -5406,13 +5406,44 @@ do
         Core.MenuFont, Core.TitleFont, Core.SectionTitleFont = Core.Font, Core.Font, Core.Font
         Core.MenuOpen = true
 
-        local function crisp(o)
-            if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
-                o:SetAttribute("pc_outlined", true)
+        -- sombra de texto nativa (UIShadow en modo Text) en lugar de contornos
+        local function isText(o)
+            return o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox")
+        end
+        local hasShadow = pcall(function()
+            local probe = Instance.new("UIShadow")
+            probe.Mode = Enum.ApplyShadowMode.Text
+            probe:Destroy()
+        end)
+        local function removeOutline(o)
+            if o:IsA("UIStroke") and o.Parent and isText(o.Parent) and o.ApplyStrokeMode == Enum.ApplyStrokeMode.Contextual then
+                o.Enabled = false
             end
         end
-        for _, o in Core.Items:GetDescendants() do crisp(o) end
-        Core.Items.DescendantAdded:Connect(crisp)
+        local function style(o)
+            if o:IsA("UIStroke") then
+                if hasShadow then task.defer(removeOutline, o) end
+            elseif isText(o) then
+                o:SetAttribute("pc_outlined", true)
+                if not hasShadow or o:FindFirstChild("pcShadow") then return end
+                o.TextStrokeTransparency = 1
+                local shadow = Instance.new("UIShadow")
+                shadow.Name = "pcShadow"
+                shadow.Mode = Enum.ApplyShadowMode.Text
+                shadow.Color = Color3.new(0, 0, 0)
+                shadow.BlurRadius = UDim.new(0, 0)
+                shadow.Offset = UDim2.fromOffset(1, 1)
+                shadow.Transparency = o.TextTransparency
+                shadow.Parent = o
+                o:GetPropertyChangedSignal("TextTransparency"):Connect(function()
+                    shadow.Transparency = o.TextTransparency
+                end)
+            end
+        end
+        for _, root in { Core.Items, Core.Other } do
+            for _, o in root:GetDescendants() do style(o) end
+            Core:Connection(root.DescendantAdded, style)
+        end
 
         window = { Items = { MainFrame = { Instance = rawWindow.Items.Window } }, Pages = {}, IsOpen = true }
         local toggleMenu = rawWindow.ToggleMenu
