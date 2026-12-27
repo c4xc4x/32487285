@@ -5153,13 +5153,13 @@ do
         end
 
         local holder = frame(page, { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
-        local strip = frame(holder, { Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1 })
+        local strip = frame(holder, { Size = UDim2.new(1, 0, 0, 20), BackgroundTransparency = 1 })
         local backdrop = frame(strip, {
             Position = UDim2.fromOffset(0, 1), Size = UDim2.new(1, 0, 1, -1), ZIndex = 0,
             BackgroundColor3 = Color3.new(1, 1, 1),
         })
         fade(backdrop)
-        local buttons = frame(strip, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -3) })
+        local buttons = frame(strip, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -1) })
         Core:Create("UIListLayout", {
             Parent = buttons, FillDirection = Enum.FillDirection.Horizontal,
             SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, -1),
@@ -5172,7 +5172,7 @@ do
         Core:Themify(line, "outline", "BackgroundColor3")
 
         local pages = frame(holder, {
-            BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 23), Size = UDim2.new(1, 0, 1, -23),
+            BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 21), Size = UDim2.new(1, 0, 1, -21),
         })
         local cover = frame(pages, {
             BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5,
@@ -5430,7 +5430,7 @@ do
 
     Core.Window = function(self, data)
         data = data or {}
-        rawWindow = RawWindow(Core, { Name = data.Name or "pchaxx13", Size = UDim2.fromOffset(500, 600) })
+        rawWindow = RawWindow(Core, { Name = data.Name or "pchaxx13", Size = UDim2.fromOffset(500, 565) })
         Core.Holder = { Instance = Core.Items }
         Core.SetFlags = Core.ConfigFlags
         Core.MenuFont, Core.TitleFont, Core.SectionTitleFont = Core.Font, Core.TitleFace, Core.TitleFace
