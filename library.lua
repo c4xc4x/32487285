@@ -32,14 +32,14 @@
     
     local themes = {
         preset = {
-            inline = rgb(50, 50, 50);
-            gradient = rgb(40, 40, 40);
-            outline = rgb(20, 20, 20);
+            inline = rgb(35, 35, 35);
+            gradient = rgb(28, 28, 28);
+            outline = rgb(14, 14, 14);
             accent = rgb(50, 119, 186);
-            background = rgb(30, 30, 30);
+            background = rgb(21, 21, 21);
             text_color = rgb(239, 239, 239);
             text_outline = rgb(0, 0, 0);
-            tab_background = rgb(26, 26, 26);
+            tab_background = rgb(18, 18, 18);
         },
         utility = {},
         gradients = {
@@ -1867,7 +1867,7 @@
                         BorderColor3 = rgb(0, 0, 0);
                         Size = dim2(1, -3, 0, 1);
                         BorderSizePixel = 0;
-                        BackgroundColor3 = rgb(204, 204, 204)
+                        BackgroundColor3 = rgb(143, 143, 143)
                     });
                 -- 
 
@@ -2099,7 +2099,7 @@
                         BackgroundColor3 = themes.preset.gradient
                     });	Library:Themify(Items.Fill, "gradient", "BackgroundColor3")
                     
-                    Library:Shade(Items.Button, "inline", 165, 240)
+                    Library:Shade(Items.Button, properties.Base or "gradient", 205, 255)
 
                     -- tab sin seleccionar: más oscuro abajo -> algo menos oscuro arriba
                     Items.Off = Library:Create( "Frame" , {
@@ -3478,7 +3478,7 @@
                             BorderColor3 = rgb(0, 0, 0);
                             ZIndex = 5;
                             BorderSizePixel = 0;
-                            BackgroundColor3 = rgb(40,40,40)
+                            BackgroundColor3 = rgb(28,28,28)
                         });	Library:Themify(Items.Fade, "gradient", "BackgroundColor3")  
                         
                         Items.GroupElements = Library:Create( "Frame" , {
@@ -4962,7 +4962,7 @@
                     BorderColor3 = rgb(0, 0, 0);
                     BorderSizePixel = 0;
                     AutomaticSize = Enum.AutomaticSize.XY;
-                    BackgroundColor3 = rgb(52, 52, 52)
+                    BackgroundColor3 = rgb(36, 36, 36)
                 });
                 
                 Items.Inline = Library:Create( "Frame" , {
@@ -4972,7 +4972,7 @@
                     BorderColor3 = rgb(0, 0, 0);
                     BorderSizePixel = 0;
                     AutomaticSize = Enum.AutomaticSize.XY;
-                    BackgroundColor3 = rgb(5, 5, 5)
+                    BackgroundColor3 = rgb(4, 4, 4)
                 });
                 
                 Library:Create( "UIPadding" , {
@@ -5145,12 +5145,12 @@ do
         local holder = frame(page, { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
         local strip = frame(holder, { Size = UDim2.new(1, 0, 0, 22), BackgroundColor3 = Color3.new(1, 1, 1) })
         fade(strip)
-        local buttons = frame(strip, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -1) })
+        local buttons = frame(strip, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -3) })
         Core:Create("UIListLayout", {
             Parent = buttons, FillDirection = Enum.FillDirection.Horizontal,
             SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, -1),
         })
-        Core:Create("UIPadding", { Parent = buttons, PaddingTop = UDim.new(0, 3), PaddingLeft = UDim.new(0, 1) })
+        Core:Create("UIPadding", { Parent = buttons, PaddingTop = UDim.new(0, 1), PaddingLeft = UDim.new(0, 1) })
         local line = frame(strip, {
             Position = UDim2.new(0, 0, 1, -1), Size = UDim2.new(1, 0, 0, 1),
             ZIndex = 2, BackgroundColor3 = themes.preset.outline,
@@ -5173,7 +5173,10 @@ do
         local mini = { Items = { Buttons = buttons, PageHolder = pages, Fade = cover, FadeGradient = coverTop } }
         local group = {}
         function group:Tab(props)
+            props.Base = "background"
             local t = Core.Tab(mini, props)
+            Core:Themify(t.Items.Fill, "background", "BackgroundColor3")
+            t.Items.Fill.BackgroundColor3 = themes.preset.background
             for index, side in { "Left", "Right" } do
                 local old = t.Items[side]
                 local column = Core:Create("ScrollingFrame", {
@@ -5383,7 +5386,7 @@ do
         Inline = "inline", Element = "inline", Background = "background",
     }
     local extraTheme = {
-        ["Hovered Element"] = Color3.fromRGB(62, 62, 62),
+        ["Hovered Element"] = Color3.fromRGB(43, 43, 43),
         Inactive = Color3.fromRGB(155, 155, 155),
     }
     Core.Theme = setmetatable({}, {
