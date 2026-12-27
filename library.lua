@@ -34,7 +34,7 @@
         preset = {
             inline = rgb(35, 35, 35);
             gradient = rgb(28, 28, 28);
-            outline = rgb(14, 14, 14);
+            outline = rgb(9, 9, 9);
             accent = rgb(50, 119, 186);
             background = rgb(21, 21, 21);
             text_color = rgb(239, 239, 239);
@@ -2055,6 +2055,8 @@
             local list = self.Items.Buttons:FindFirstChildOfClass("UIListLayout")
             if list then list.HorizontalFlex = Enum.UIFlexAlignment.Fill end
 
+            local hoverInfo = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
             local Items = Cfg.Items; do 
                 -- Tab buttons 
                     Items.Button = Library:Create( "TextButton" , {
@@ -2135,9 +2137,9 @@
                         Name = "\0";
                         Visible = false;
                         BackgroundTransparency = 1;
-                        Position = dim2(0, 2, 0, 5);
+                        Position = dim2(0, 2, 0, 2);
                         BorderColor3 = rgb(0, 0, 0);
-                        Size = dim2(1, -4, 1, -7);
+                        Size = dim2(1, -4, 1, -4);
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
@@ -2192,7 +2194,7 @@
                     Library:Tween(Tab.Fill, {BackgroundTransparency = 1})
                     Library:Tween(Tab.Off, {BackgroundTransparency = 0})
 
-                    Tab.Background.TextColor3 = rgb(188, 188, 188)
+                    Library:Tween(Tab.Background, {TextColor3 = rgb(188, 188, 188)}, hoverInfo)
 
                     Tab.Page.Visible = false
                     Tab.Page.Parent = Library.Other
@@ -2201,7 +2203,7 @@
                 Library:Tween(Items.Fill, {BackgroundTransparency = 0})
                 Library:Tween(Items.Off, {BackgroundTransparency = 1})
 
-                Items.Background.TextColor3 = themes.preset.accent
+                Library:Tween(Items.Background, {TextColor3 = themes.preset.accent}, hoverInfo)
 
                 Items.Page.Parent = self.Items.PageHolder
                 Items.Page.Visible = true
@@ -2218,11 +2220,11 @@
             end
 
             Items.Button.MouseEnter:Connect(function()
-                if self.TabInfo ~= Items then Items.Background.TextColor3 = themes.preset.text_color end
+                if self.TabInfo ~= Items then Library:Tween(Items.Background, {TextColor3 = themes.preset.text_color}, hoverInfo) end
             end)
 
             Items.Button.MouseLeave:Connect(function()
-                if self.TabInfo ~= Items then Items.Background.TextColor3 = rgb(188, 188, 188) end
+                if self.TabInfo ~= Items then Library:Tween(Items.Background, {TextColor3 = rgb(188, 188, 188)}, hoverInfo) end
             end)
 
             Items.Button.MouseButton1Down:Connect(function()
