@@ -2071,7 +2071,7 @@
                     
                     Items.Background = Library:Create( "TextLabel" , {
                         FontFace = Library.Font;
-                        TextColor3 = themes.preset.text_color;
+                        TextColor3 = rgb(188, 188, 188);
                         BorderColor3 = rgb(0, 0, 0);
                         Text = Cfg.Name;
                         Parent = Items.Button;
@@ -2084,6 +2084,7 @@
                         TextSize = 12;
                         BackgroundColor3 = themes.preset.tab_background
                     });	Library:Themify(Items.Background, "tab_background", "BackgroundColor3")
+                    Library:Themify(Items.Background, "accent", "TextColor3")
                     
                     Items.TextPadding = Library:Create( "UIPadding" , {
                         Parent = Items.Background;
@@ -2134,9 +2135,9 @@
                         Name = "\0";
                         Visible = false;
                         BackgroundTransparency = 1;
-                        Position = dim2(0, 2, 0, 2);
+                        Position = dim2(0, 2, 0, 5);
                         BorderColor3 = rgb(0, 0, 0);
-                        Size = dim2(1, -4, 1, -4);
+                        Size = dim2(1, -4, 1, -7);
                         BorderSizePixel = 0;
                         BackgroundColor3 = rgb(255, 255, 255)
                     });
@@ -2191,6 +2192,8 @@
                     Library:Tween(Tab.Fill, {BackgroundTransparency = 1})
                     Library:Tween(Tab.Off, {BackgroundTransparency = 0})
 
+                    Tab.Background.TextColor3 = rgb(188, 188, 188)
+
                     Tab.Page.Visible = false
                     Tab.Page.Parent = Library.Other
                 end
@@ -2198,21 +2201,29 @@
                 Library:Tween(Items.Fill, {BackgroundTransparency = 0})
                 Library:Tween(Items.Off, {BackgroundTransparency = 1})
 
+                Items.Background.TextColor3 = themes.preset.accent
+
                 Items.Page.Parent = self.Items.PageHolder
                 Items.Page.Visible = true
 
                 if Tab ~= Items then
+                    self.Items.Fade.BackgroundTransparency = 0
+                    self.Items.FadeGradient.BackgroundTransparency = 0
+
                     Library:Tween(self.Items.Fade, {BackgroundTransparency = 1})
                     Library:Tween(self.Items.FadeGradient, {BackgroundTransparency = 1})
-
-                    self.Items.Fade.BackgroundTransparency = 0 
-                    self.Items.FadeGradient.BackgroundTransparency = 0
-                end 
-
-                
+                end
 
                 self.TabInfo = Cfg.Items
             end
+
+            Items.Button.MouseEnter:Connect(function()
+                if self.TabInfo ~= Items then Items.Background.TextColor3 = themes.preset.text_color end
+            end)
+
+            Items.Button.MouseLeave:Connect(function()
+                if self.TabInfo ~= Items then Items.Background.TextColor3 = rgb(188, 188, 188) end
+            end)
 
             Items.Button.MouseButton1Down:Connect(function()
                 Library:CloseElement()
@@ -3193,9 +3204,9 @@
                 
                 Items.Inline = Library:Create( "Frame" , {
                     Parent = Items.Section;
-                    Size = dim2(1, -2, Cfg.Size and 1 or 0, -4);
+                    Size = dim2(1, -2, Cfg.Size and 1 or 0, -2);
                     Name = "\0";
-                    Position = dim2(0, 1, 0, 4);
+                    Position = dim2(0, 1, 0, 1);
                     BorderColor3 = rgb(0, 0, 0);
                     BorderSizePixel = 0;
                     AutomaticSize = Cfg.Size and Enum.AutomaticSize.None or Enum.AutomaticSize.Y;
@@ -3290,32 +3301,29 @@
                     Parent = Items.Inline
                 });
                 
-                Items.Accent = Library:Create( "Frame" , {
-                    Parent = Items.Section;
-                    Name = "\0";
-                    Position = dim2(0, 1, 0, 1);
-                    BorderColor3 = rgb(0, 0, 0);
-                    Size = dim2(1, -2, 0, 2);
-                    BorderSizePixel = 0;
-                    BackgroundColor3 = themes.preset.accent
-                });	Library:Themify(Items.Accent, "accent", "BackgroundColor3")
-                
-                Library:Create( "UIGradient" , {
-                    Rotation = 90;
-                    Parent = Items.Accent;
-                    Color = rgbseq{rgbkey(0, rgb(255, 255, 255)), rgbkey(1, rgb(158, 158, 158))}
-                });
-                
-                Items.Outline = Library:Create( "Frame" , {
-                    Parent = Items.Section;
-                    Name = "\0";
-                    Position = dim2(0, 0, 0, 3);
-                    BorderColor3 = rgb(0, 0, 0);
-                    Size = dim2(1, 0, 0, 1);
-                    BorderSizePixel = 0;
-                    BackgroundColor3 = themes.preset.outline
-                });	Library:Themify(Items.Outline, "outline", "BackgroundColor3")
-                
+                local function titleLine()
+                    local line = Library:Create( "Frame" , {
+                        Parent = Items.Section;
+                        Name = "\0";
+                        Position = dim2(0, 5, 0, 7);
+                        Size = dim2(0, 4, 0, 2);
+                        BorderSizePixel = 0;
+                        ZIndex = 2;
+                        BackgroundColor3 = themes.preset.accent
+                    });	Library:Themify(line, "accent", "BackgroundColor3")
+
+                    Library:Create( "UIGradient" , {
+                        Rotation = 90;
+                        Parent = line;
+                        Color = rgbseq{rgbkey(0, rgb(255, 255, 255)), rgbkey(1, rgb(158, 158, 158))}
+                    });
+
+                    return line
+                end
+
+                titleLine()
+                Items.Accent = titleLine()
+
                 Items.UITitle = Library:Create( "TextLabel" , {
                     FontFace = Library.TitleFace;
                     TextColor3 = themes.preset.text_color;
@@ -3324,7 +3332,8 @@
                     Parent = Items.Section;
                     Name = "\0";
                     BackgroundTransparency = 1;
-                    Position = dim2(0, 5, 0, 6);
+                    Position = dim2(0, 13, 0, 1);
+                    ZIndex = 2;
                     BorderSizePixel = 0;
                     AutomaticSize = Enum.AutomaticSize.XY;
                     TextSize = 12;
@@ -3336,6 +3345,14 @@
                     LineJoinMode = Enum.LineJoinMode.Miter
                 });
                 
+                local function fitLine()
+                    local start = 13 + math.ceil(Items.UITitle.TextBounds.X) + 5
+                    Items.Accent.Position = dim2(0, start, 0, 7)
+                    Items.Accent.Size = dim2(1, -start - 5, 0, 2)
+                end
+                Items.UITitle:GetPropertyChangedSignal("TextBounds"):Connect(fitLine)
+                fitLine()
+
                 Library:Create( "UIPadding" , {
                     PaddingBottom = dim(0, 1);
                     Parent = Items.Section
@@ -5138,6 +5155,7 @@ do
     function Core:SubTabs(tab)
         local page = tab.Items.Page
         for _, c in page:GetChildren() do c:Destroy() end
+        page.Position, page.Size = UDim2.fromOffset(2, 2), UDim2.new(1, -4, 1, -4)
 
         local function frame(parent, props)
             props.Parent = parent
@@ -5180,9 +5198,9 @@ do
         })
         Core:Themify(cover, "background", "BackgroundColor3")
         local coverTop = frame(cover, {
-            BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 20), ZIndex = 5, BackgroundColor3 = Color3.new(1, 1, 1),
+            BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 20), ZIndex = 5, BackgroundColor3 = themes.preset.background,
         })
-        fade(coverTop)
+        Core:Themify(coverTop, "background", "BackgroundColor3")
 
         local mini = { Items = { Buttons = buttons, PageHolder = pages, Fade = cover, FadeGradient = coverTop } }
         local group = {}
@@ -5430,7 +5448,7 @@ do
 
     Core.Window = function(self, data)
         data = data or {}
-        rawWindow = RawWindow(Core, { Name = data.Name or "pchaxx13", Size = UDim2.fromOffset(500, 565) })
+        rawWindow = RawWindow(Core, { Name = data.Name or "pchaxx13", Size = UDim2.fromOffset(500, 525) })
         Core.Holder = { Instance = Core.Items }
         Core.SetFlags = Core.ConfigFlags
         Core.MenuFont, Core.TitleFont, Core.SectionTitleFont = Core.Font, Core.TitleFace, Core.TitleFace
