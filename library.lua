@@ -2081,8 +2081,8 @@
 
                     local label, underline = Items.Background, Items.Underline
                     local function fitUnderline()
-                        local width = math.ceil(label.TextBounds.X) + 1
-                        underline.Position = dim2(0.5, -math.floor(width / 2), 0.5, 6)
+                        local width = math.ceil(label.TextBounds.X) + 5
+                        underline.Position = dim2(0.5, -math.floor(width / 2), 0.5, 8)
                         underline.Size = dim2(0, width, 0, 2)
                     end
                     label:GetPropertyChangedSignal("TextBounds"):Connect(fitUnderline)
@@ -5203,7 +5203,7 @@ do
         end
 
         local holder = frame(page, { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
-        local strip = frame(holder, { Position = UDim2.fromOffset(-2, 0), Size = UDim2.new(1, 4, 0, 20), BackgroundTransparency = 1 })
+        local strip = frame(holder, { Position = UDim2.fromOffset(-2, 0), Size = UDim2.new(1, 4, 0, 22), BackgroundTransparency = 1 })
         local backdrop = frame(strip, {
             Position = UDim2.fromOffset(0, 1), Size = UDim2.new(1, 0, 1, -1), ZIndex = 0,
             BackgroundColor3 = Color3.new(1, 1, 1),
@@ -5222,7 +5222,7 @@ do
         Core:Themify(line, "outline", "BackgroundColor3")
 
         local pages = frame(holder, {
-            BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 21), Size = UDim2.new(1, 0, 1, -21),
+            BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 23), Size = UDim2.new(1, 0, 1, -23),
         })
         local cover = frame(pages, {
             BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5,
@@ -5541,7 +5541,17 @@ do
                 local group = Core:SubTabs(rawWindow:Tab({ Name = d.Name or "Tab" }))
                 local sub = { Name = d.Name, Items = {} }
                 function sub:Section(s)
-                    return scriptSection(group, s.Name or "General")
+                    if not s.Tab then if not s.Tab then return scriptSection(group, s.Name or "General") end
+                    -- varias secciones compartiendo un subtab
+                    sub.Tabs = sub.Tabs or {}
+                    sub.Tabs[s.Tab] = sub.Tabs[s.Tab] or group:Tab({ Name = s.Tab })
+                    local raw = RawSection(sub.Tabs[s.Tab], { Name = s.Name, Side = s.Side or "Left" })
+                    return wrap(function() return raw end) end
+                    -- varias secciones compartiendo un subtab
+                    sub.Tabs = sub.Tabs or {}
+                    sub.Tabs[s.Tab] = sub.Tabs[s.Tab] or group:Tab({ Name = s.Tab })
+                    local raw = RawSection(sub.Tabs[s.Tab], { Name = s.Name, Side = s.Side or "Left" })
+                    return wrap(function() return raw end)
                 end
                 page.SubPages[#page.SubPages + 1] = sub
                 return sub
